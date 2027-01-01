@@ -160,6 +160,12 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(draw(s, homes=[])[1]['homes'], [])
         self.assertIn('<<LIS', card.machine_lines(draw(s, homes=['lis'])[1], {})[1])
 
+    def test_home_airports_without_flights_obey_the_privacy_settings(self):
+        s = summary(ROUND, home=['OSL', 'TRF'])
+        self.assertIn('TRF', self.printed(draw(s)[0]))
+        for settings in ({'leave_out': {'countries': ['NO']}}, {'play_down': {'countries': ['Norway']}}, {'leave_out': {'cities': ['Torp']}}, {'play_down': {'airports': ['TRF']}}):
+            self.assertNotIn('TRF', self.printed(draw(s, **settings)[0]), settings)
+
     def test_private_ledger_fields_never_reach_the_card(self):
         legs = [dict(l, evidence_ids=['secret-ref'], evidence_note='secret-note', operating_flight='ZZ777') for l in ROUND]
         svg, f = draw(summary(legs))
@@ -268,6 +274,12 @@ class PlaceCorrectionTests(unittest.TestCase):
         s = summary(ROUND, visits=visits)
         self.assertEqual(len([w for w in s['warnings'] if 'ignored' in w]), 5)
         self.assertEqual(s['metrics']['visited_city_count'], 2)
+
+    def test_visits_after_the_evidence_cutoff_wait(self):
+        visits = [{'city': 'Bergen', 'country': 'NO', 'date': '2025-09-01', 'status': 'documented'}]
+        s = summary(ROUND, as_of='2025-06-30', visits=visits)
+        self.assertEqual(s['metrics']['visited_city_count'], 2)
+        self.assertTrue(any('evidence cutoff' in w for w in s['warnings']))
 
     def test_airport_only_turns_a_long_stop_into_transit(self):
         legs = [leg('a', '2025-02-01', 'OSL', 'AMS'), leg('b', '2025-02-05', 'AMS', 'LIM'), leg('c', '2025-02-20', 'LIM', 'OSL')]

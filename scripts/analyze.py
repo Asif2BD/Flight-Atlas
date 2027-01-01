@@ -73,7 +73,7 @@ def duration(leg, warnings):
     if calculated is not None: return calculated,'schedule_calculated'
     return None,'unknown'
 
-def place_corrections(data, homes, airports, start, end, warnings):
+def place_corrections(data, homes, airports, start, end, asof, warnings):
     """Checked `visits` and `airport_only` entries; anything unusable is dropped with a warning, never guessed."""
     visits=[]
     for i,v in enumerate(data.get('visits') or [],1):
@@ -86,6 +86,7 @@ def place_corrections(data, homes, airports, start, end, warnings):
             try: day=date(str(v['date'])[:10])
             except ValueError: reason='has a date that is not YYYY-MM-DD'
             if day and not start<=day<=end: reason='is dated outside the report period'
+            elif day and day>asof: reason='is dated after the evidence cutoff'
         if reason: warnings.append(f'visit {i} ({name}) ignored: {reason}'); continue
         visits.append({**v,'country':v['country'].upper()})
     codes=[code(c) for c in data.get('airport_only') or []]
@@ -224,7 +225,7 @@ def analyze(data):
     outside=sorted((byid[x['id']] for x in own_excluded if x['reason']=='outside departure-date window'),key=lambda l:(str(l.get('departure_date')),str(l.get('departure_scheduled') or '')))
     before=next((l for l in reversed(outside) if str(l.get('departure_date'))[:10]<str(start)),None)
     after=next((l for l in outside if str(l.get('departure_date'))[:10]>str(end)),None)
-    visits,airport_only=place_corrections(data,homes,{l[s] for l in selected for s in ('origin','destination')},start,end,warnings)
+    visits,airport_only=place_corrections(data,homes,{l[s] for l in selected for s in ('origin','destination')},start,end,asof,warnings)
     visited=find_places(selected,homes,byid,closed_ground,before,after,visits,airport_only)
     for l in selected:
         l.pop('_sort')

@@ -201,7 +201,7 @@ def image_type(path):
     raise CardError('portrait must be a PNG, JPEG or WebP picture')
 
 
-def match_places(group, legs, places, setting):
+def match_places(group, legs, places, setting, homes=()):
     """Turn a leave_out / play_down group into ISO codes, city keys and airport codes.
 
     A name that matches nothing stops the run: a typo in a privacy setting must never pass silently.
@@ -211,6 +211,9 @@ def match_places(group, legs, places, setting):
         for side in ('origin', 'destination'):
             ref = lookup(leg[side]) or {}
             air[leg[side]] = (ref.get('city') or '', leg.get(side + '_country') or ref.get('country') or '')
+    for home in homes:  # a home airport is printed even when no flight used it, so it is matched too
+        ref = lookup(home) or {}
+        air.setdefault(home, (ref.get('city') or '', ref.get('country') or ''))
     listed = places.get('countries', []) + places.get('transit_only_countries', [])
     names = {c['name'].casefold(): c['country'] for c in listed}
     known = {c['country'] for c in listed} | {country for _, country in air.values()}
@@ -276,8 +279,9 @@ def facts(summary, config):
     if not legs:
         raise CardError('there are no flights in this period, so there is no card to draw')
     report, metrics, places = summary['report'], summary['metrics'], summary.get('places') or {}
-    out_c, out_t, out_a = match_places(config['leave_out'], legs, places, 'leave_out')
-    low_c, low_t, low_a = match_places(config['play_down'], legs, places, 'play_down')
+    homes = [str(h).strip().upper() for h in (config['homes'] if config.get('homes') is not None else summary.get('home_airports') or [])]
+    out_c, out_t, out_a = match_places(config['leave_out'], legs, places, 'leave_out', homes)
+    low_c, low_t, low_a = match_places(config['play_down'], legs, places, 'play_down', homes)
     airports, seen = {}, []
     for leg in legs:
         p = coordinates(leg)
@@ -301,7 +305,6 @@ def facts(summary, config):
     for leg in legs:
         if leg.get('airline') and leg['airline'] != 'Unknown airline':
             airlines.setdefault(airline_key(leg['airline']), leg['airline'])
-    homes = [str(h).strip().upper() for h in (config['homes'] if config.get('homes') is not None else summary.get('home_airports') or [])]
     quiet = out_a | low_a
     unproven = sum(leg.get('status') == 'itinerary_only' for leg in legs)
     asof, end = str(report['as_of'])[:10], str(report['end_date'])[:10]
