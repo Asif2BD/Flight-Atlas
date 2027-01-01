@@ -226,6 +226,8 @@ def draw_globe(summary, config, t, f):
     cols = [(LX, one(f['flights'], 'FLIGHT'), [(f'{f["flights"]:,}', '')]), (300, 'DISTANCE', [dist] if f['mapped'] else [('–', '')]),
             (648, 'AROUND THE EARTH', [(lap, ' times')] if f['mapped'] else [('–', '')])]
     numbers = ''.join(text(x, 1506, n, 32, t['label'], 600, spacing=.6) + value_line(x, 1574, v, 66, room, t) for (x, n, v), room in zip(cols, (185, 320, 340)))
+    if f['mapped'] < f['flights']:
+        numbers += text(300, 1600, f'{f["mapped"]} of {f["flights"]} flights measured', 19, t['note'], 400)
     counts = f'{len(f["countries"])} {one(len(f["countries"]), "country", "countries")}, {len(f["cities"])} {one(len(f["cities"]), "city", "cities")}, {len(f["airports"])} {one(len(f["airports"]), "airport", "airports")}'
     flags, _ = pc.flag_rows(f, t, pc._json('flags.json'))
     body = (pc.top_row(f['homes'], t) + heading(title, who.upper() if who and pc.is_latin(who) else who or counts.upper(), t, 384, RX - LX)
@@ -535,6 +537,11 @@ def draw_years(summary, config, t, f):
     label = lambda r: str(r['year'])
     hours = lambda r: ' '.join(a + ' ' + b for a, b in flight_time(r['minutes'])) if r['minutes'] else '–'
     notes = []
+
+    def covered(x, y, words, size, color, weight, known, flights):
+        """A number, and for how many of the year's flights it is known when that is not all."""
+        words, size = fit(words + (f' ({known} of {flights})' if 0 < known < flights else ''), size, RX - x, weight, 0, 17)
+        return text(x, y, words, size, color, weight)
     if len(shown) <= 4:
         # A small map per year: the shape of the year is what people compare.
         top, bottom = 452, 1776
@@ -559,7 +566,8 @@ def draw_years(summary, config, t, f):
                        + value_line(left, mid - 18, [(f'{r["flights"]:,}', ' ' + one(r['flights'], 'flight', 'flights'))], 74, room, t)
                        + f'<rect x="{left:.1f}" y="{mid + 4:.1f}" width="{room:.1f}" height="11" rx="5.5" fill="{t["wave"]}" opacity=".55"/>'
                        + (f'<rect class="bar" x="{left:.1f}" y="{mid + 4:.1f}" width="{max(11, room * r["flights"] / most):.1f}" height="11" rx="5.5" fill="{t["label"]}"/>' if r['flights'] else '')
-                       + text(left, mid + 56, ''.join(distance(r['km'], units)), 31, t['ink'], 600) + text(left, mid + 94, f'{hours(r)} flight time' if r['minutes'] else 'flight times unknown', 27, t['note'], 400)
+                       + covered(left, mid + 56, ''.join(distance(r['km'], units)) if r['unmapped'] < r['flights'] or not r['flights'] else 'distance unknown', 31, t['ink'], 600, r['flights'] - r['unmapped'], r['flights'])
+                       + covered(left, mid + 94, f'{hours(r)} flight time' if r['minutes'] else 'flight times unknown', 27, t['note'], 400, r['flights'] - r['untimed'], r['flights'])
                        + text(left, mid + 130, f'{r["countries"]} {one(r["countries"], "country", "countries")}' + (f', {r["new"]} new' if r['new'] else ''), 27, t['note'], 400))
         body, fold = ''.join(out) + pc.code_lines(f, config, t), False
     else:
@@ -587,9 +595,14 @@ def draw_years(summary, config, t, f):
                       f'stroke-width="{r_ * .31:.1f}">' + ''.join(f'<circle cx="{pc.map_x(a):.1f}" cy="{pc.map_y(b):.1f}" r="{r_}"/>' for a, b in points) + f'</g><g class="flags">{flags}</g>'
                       + heading(title, total, t) + corner(config, t) + ''.join(out) + pc.code_lines(f, config, t)), True
         if any(r['part'] for r in shown):
-            notes.append('* marks a year the report covers only in part')
+            notes.append('* only part of this year is covered.')
+        if f['mapped'] < f['flights']:
+            notes.append(f'Distance known for {f["mapped"]} of {f["flights"]} flights.')
+        if f['timed'] < f['flights']:
+            notes.append(f'Time known for {f["timed"]} of {f["flights"]}.')
+    f['notes'] = notes
     lines = ['Per year: ' + '; '.join(f'{r["year"]}{" (part of the year)" if r["part"] else ""}: {r["flights"]} {one(r["flights"], "flight", "flights")}, {"".join(distance(r["km"], units))}, {hours(r)}, {r["countries"]} {one(r["countries"], "country", "countries")}'
-                                      + (f', {r["new"]} not in an earlier year here' if r['new'] else '') + (f', {r["untimed"]} without a known time' if r['untimed'] else '') for r in rows)]
+                                      + (f', {r["new"]} not in an earlier year here' if r['new'] else '') + (f', {r["untimed"]} without a known time' if r['untimed'] else '') + (f', {r["unmapped"]} without a known distance' if r['unmapped'] else '') for r in rows)]
     if len(rows) > len(shown):
         lines.append(f'The picture shows the last {MAX_YEARS} years; {len(rows) - len(shown)} earlier ones are only in the totals.')
     lines.append('Compare with care if the search found less for some years (an older mailbox, missing receipts): say so to the person.')
@@ -618,7 +631,7 @@ def draw(card, summary, config=None, theme='atlas', trip=None):
     if card == 'trip':
         f['private_airline'] = hide
     body, title, fold, defs, lines = DRAW[card](summary, config, t, f)
-    small = NOTE[card] + (f' {f["unproven"]} of {f["flights"]} flights from bookings only, not confirmed as flown.' if f['unproven'] else '')
+    small = ' '.join([NOTE[card], *f.get('notes', [])]) + (f' {f["unproven"]} of {f["flights"]} flights from bookings only, not confirmed as flown.' if f['unproven'] else '')
     return pc.frame(body, f'{title.title()}: {f["flights"]} flights', small, t, config, f['codes'], defs, fold), f, lines
 
 

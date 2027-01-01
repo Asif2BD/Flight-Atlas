@@ -246,14 +246,17 @@ def analyze(data):
         key=cursor.strftime('%Y-%m'); rows=[l for l in selected if l['departure_date'].startswith(key)]
         monthly.append({'month':key,'flights':len(rows),'minutes':sum(l['scheduled_minutes'] or 0 for l in rows),'unknown_duration_count':sum(l['scheduled_minutes'] is None for l in rows)})
         cursor=(cursor.replace(day=28)+dt.timedelta(days=4)).replace(day=1)
-    annual=[]
+    annual=[]; landed_later=[]
     for year in range(start.year,end.year+1):
         rows=[l for l in selected if l['departure_date'].startswith(str(year))]
         stays=part_places(rows,before=next((l for l in reversed(selected) if l['departure_date']<str(year)),before),after=next((l for l in selected if l['departure_date'][:4]>str(year)),after),
                           extra=[v for v in visits if str(v.get('date') or '')[:4]==str(year)])
+        # A flight over New Year belongs to the year it left, but the visit to the year it landed.
+        here=landed_later+[c['country'] for c in stays['countries'] if year==end.year or (c['first_date'] or '')[:4]<=str(year)]
+        landed_later=[c['country'] for c in stays['countries'] if c['country'] not in here]
         annual.append({'year':year,'flights':len(rows),'minutes':sum(l['scheduled_minutes'] or 0 for l in rows),'unknown_duration_count':sum(l['scheduled_minutes'] is None for l in rows),
                        'distance_km':round(sum(l['estimated_distance_km'] or 0 for l in rows)),'unmapped_flight_count':sum(l['estimated_distance_km'] is None for l in rows),
-                       'airports':sorted({l[s] for l in rows for s in ('origin','destination')}),'countries':[c['country'] for c in stays['countries']]})
+                       'airports':sorted({l[s] for l in rows for s in ('origin','destination')}),'countries':list(dict.fromkeys(here))})
     carriers=collections.defaultdict(lambda: {'flights':0,'minutes':0})
     routes=collections.Counter()
     for l in selected:

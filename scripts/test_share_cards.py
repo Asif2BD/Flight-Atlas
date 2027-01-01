@@ -256,6 +256,28 @@ class RecordTests(unittest.TestCase):
         self.assertNotIn('VIE', page)
         self.assertNotIn('status:', page)
 
+    def test_a_visit_over_new_year_counts_in_the_year_it_landed(self):
+        legs = [leg('a', '2023-05-01', 'OSL', 'LIS'), leg('b', '2023-05-05', 'LIS', 'OSL'), leg('c', '2023-12-31', 'OSL', 'PER', None, departure_local='2023-12-31T20:00', arrival_local='2024-01-02T06:00'),
+                leg('d', '2024-01-20', 'PER', 'OSL')]
+        s = summary(legs, start='2023-01-01', end='2024-12-31')
+        self.assertEqual([y['countries'] for y in s['annual']], [['NO', 'PT'], ['AU', 'NO']])
+        self.assertEqual([y['flights'] for y in s['annual']], [3, 1])  # flights stay with the day they left
+        self.assertEqual([r['new'] for r in sc.year_rows(s, pc.facts(s, pc.load_config({})))], [None, 1])
+
+    def test_pictures_say_when_distance_or_time_is_partial(self):
+        legs = YEARS + [leg('w', '2024-10-01', 'OSL', 'QQX', None), leg('v', '2024-10-05', 'QQX', 'OSL')]
+        s = summary(legs, start='2023-01-01')
+        m = s['metrics']
+        self.assertEqual(m['flight_count'] - m['mapped_flight_count'], 2)
+        self.assertIn(f'{m["mapped_flight_count"]} of {m["flight_count"]} flights measured', ' '.join(words(draw('globe', s)[0])))
+        few = ' '.join(words(draw('years', s)[0]))
+        self.assertIn('km (2 of 4)', few)
+        self.assertIn('flight time (3 of 4)', few)
+        early = [leg(f'e{y}', f'{y}-04-01', 'OSL', 'LIS') for y in (2019, 2020, 2021, 2022)]
+        many = ' '.join(words(draw('years', summary(early + legs, start='2019-02-01'))[0]))
+        self.assertIn(f'Distance known for {m["mapped_flight_count"] + 4} of {m["flight_count"] + 4} flights', many)
+        self.assertIn('only part of this year', many)
+
 
 class PassportCoverTests(unittest.TestCase):
     def test_passport_is_the_first_page(self):
