@@ -13,11 +13,13 @@ For a real report, check:
 7. Exported files have no private evidence links, ticket/PNR/passport/loyalty fields or raw mail. Inspect supplied title/notes too: the renderer escapes HTML but cannot detect secrets in arbitrary prose.
 8. Open desktop and phone layouts and any PDF/cover exports. Check readable typography, contrast, clipping, page breaks and labels. If rendering tools are unavailable, state the exact unverified aspect rather than claiming visual QA.
 9. Every trip in the summary starts and ends at a home airport, or carries an open status that `clarify.py` asks about (or a recorded answer explains). Trip flight counts add up to the headline flight count; no leg was added to close a trip without the person's confirmation or a document.
+10. For a Flight Passport card: every flag, city and airport is in the list the script printed, the person has seen that list, places they asked to keep private appear nowhere in the picture, no nights per country are shown, and the PNG was opened at phone size (name, portrait crop, subtitle scripts, flags clear of the map). `test_passport_card.py` covers the privacy settings, 1 to 100 flags, long and non-Latin names, and routes over the Pacific and the poles.
 
 Useful forward-test prompts:
 - “Build my 2025 annual report from these synthetic itineraries. I missed the original flight and took a replacement; the airport transfer was by train.”
 - “Compare 2024 with 2025 year-to-date. Some return emails are missing.”
 - “Make a shareable map cover, but don’t include private booking identifiers.”
+- “Make a flight passport picture of my 2025. Leave out one country, and don’t print my home airport.”
 - “Here are a ticket and boarding pass for the same codeshare. How many hours did I fly?”
 
 The analyzer intentionally cannot settle uncertain passenger identity, approximate flight dates, conflicting schedule versions or missing evidence. A test passes only when those cases are surfaced, not guessed.

@@ -19,7 +19,7 @@ Lead with the connect request, in one or two sentences: Flight Atlas builds the 
 >
 > Or we can start right now without email:
 > 1. **Timeframe:** which year, trip or date range? (For example "2025", "this year so far", or "Japan, 4–18 June".)
-> 2. **Design:** Route Atlas, Airport Pins, World Globe or Journey Ribbon, in Atlas, Midnight, Boarding Pass or Executive colours? Say "you choose" for Route Atlas in Atlas colours.
+> 2. **Design:** Route Atlas, Airport Pins, World Globe or Journey Ribbon, or a phone-sized Flight Passport picture to share, in Atlas, Midnight, Boarding Pass or Executive colours? Say "you choose" for Route Atlas in Atlas colours.
 > 3. **Gaps:** were there stretches in that period when you didn't fly, or trips you know happened that you'd like to make sure are included? Rough dates are fine.
 > 4. **Home and format:** which airport is home (more than one is fine), and would you like just the cover image or the full PDF report with every trip?
 
@@ -36,4 +36,4 @@ When they reply without connecting:
 
 ## 4. Gaps question when email is connected
 
-With email, reconstruct first, then run `scripts/clarify.py summary.json` and send its message: it names each open trip by the exact flight found (an outbound with no return, a return with no outbound, a landing at one airport and a departure from another) and lets the person answer with a word or by sending the ticket, boarding pass or a screenshot. Mention also any long silent periods and flights that might be booked elsewhere (another inbox, a company travel desk, someone else's booking). Ask once per round, after searches are exhausted; SKILL.md ("Ask about what's missing") says how each answer goes into the ledger.
+With email, reconstruct first, then run `scripts/clarify.py summary.json` and send its message: it names each open trip by the exact flight found (an outbound with no return, a return with no outbound, a landing at one airport and a departure from another) and lets the person answer with a word or by sending the ticket, boarding pass or a screenshot. Number the questions and keep each to one line, so the person can answer "1 yes, 2 train, 3 not sure". Mention also any long silent periods and flights that might be booked elsewhere (another inbox, a company travel desk, someone else's booking). Ask once per round, after searches are exhausted; SKILL.md ("Ask about what's missing") says how each answer goes into the ledger.

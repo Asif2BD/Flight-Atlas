@@ -1,0 +1,592 @@
+{
+ "schema_version": 1,
+ "report": {
+  "title": "Synthetic passport example",
+  "start_date": "2025-01-01",
+  "end_date": "2025-12-31",
+  "as_of": "2025-12-31",
+  "home_airports": [
+   "CPT",
+   "OSL"
+  ],
+  "coverage_note": "Fictional demonstration data. Not a real traveler or travel record."
+ },
+ "legs": [
+  {
+   "id": "p01",
+   "traveler_id": "sample",
+   "origin": "CPT",
+   "destination": "JNB",
+   "airline": "Example Air",
+   "operating_flight": "ZZ101",
+   "departure_local": "2025-01-08T06:40",
+   "arrival_local": "2025-01-08T08:45",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-1"
+   ]
+  },
+  {
+   "id": "p02",
+   "traveler_id": "sample",
+   "origin": "JNB",
+   "destination": "NBO",
+   "airline": "Sample Airways",
+   "operating_flight": "ZZ102",
+   "departure_local": "2025-01-08T10:15",
+   "arrival_local": "2025-01-08T15:20",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-2"
+   ]
+  },
+  {
+   "id": "p03",
+   "traveler_id": "sample",
+   "origin": "NBO",
+   "destination": "ZNZ",
+   "airline": "Sample Airways",
+   "operating_flight": "ZZ103",
+   "departure_local": "2025-01-15T09:00",
+   "arrival_local": "2025-01-15T10:20",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-3"
+   ]
+  },
+  {
+   "id": "p04",
+   "traveler_id": "sample",
+   "origin": "ZNZ",
+   "destination": "NBO",
+   "airline": "Sample Airways",
+   "operating_flight": "ZZ104",
+   "departure_local": "2025-01-19T11:00",
+   "arrival_local": "2025-01-19T12:20",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-4"
+   ]
+  },
+  {
+   "id": "p05",
+   "traveler_id": "sample",
+   "origin": "NBO",
+   "destination": "CPT",
+   "airline": "Sample Airways",
+   "operating_flight": "ZZ105",
+   "departure_local": "2025-01-19T14:45",
+   "arrival_local": "2025-01-19T19:15",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-5"
+   ]
+  },
+  {
+   "id": "p06",
+   "traveler_id": "sample",
+   "origin": "CPT",
+   "destination": "WDH",
+   "airline": "Imaginary Express",
+   "operating_flight": "ZZ106",
+   "departure_local": "2025-02-20T08:05",
+   "arrival_local": "2025-02-20T10:10",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-6"
+   ]
+  },
+  {
+   "id": "p07",
+   "traveler_id": "sample",
+   "origin": "WDH",
+   "destination": "CPT",
+   "airline": "Imaginary Express",
+   "operating_flight": "ZZ107",
+   "departure_local": "2025-02-25T17:30",
+   "arrival_local": "2025-02-25T19:35",
+   "status": "flown",
+   "evidence_ids": [
+    "synthetic-7"
+   ]
+  },
+  {
+   "id": "p08",
+   "traveler_id": "sample",
+   "origin": "CPT",
+   "destination": "AMS",
+   "airline": "Demo Atlantic",
+   "operating_flight": "ZZ108",
+   "departure_local": "2025-03-06T22:50",
+   "arrival_local": "2025-03-07T09:55",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-8"
+   ]
+  },
+  {
+   "id": "p09",
+   "traveler_id": "sample",
+   "origin": "AMS",
+   "destination": "OSL",
+   "airline": "Placeholder Air",
+   "operating_flight": "ZZ109",
+   "departure_local": "2025-03-07T12:30",
+   "arrival_local": "2025-03-07T14:15",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-9"
+   ]
+  },
+  {
+   "id": "p10",
+   "traveler_id": "sample",
+   "origin": "OSL",
+   "destination": "KEF",
+   "airline": "Placeholder Air",
+   "operating_flight": "ZZ110",
+   "departure_local": "2025-04-02T13:10",
+   "arrival_local": "2025-04-02T13:50",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-10"
+   ]
+  },
+  {
+   "id": "p11",
+   "traveler_id": "sample",
+   "origin": "KEF",
+   "destination": "OSL",
+   "airline": "Placeholder Air",
+   "operating_flight": "ZZ111",
+   "departure_local": "2025-04-07T07:40",
+   "arrival_local": "2025-04-07T12:20",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-11"
+   ]
+  },
+  {
+   "id": "p12",
+   "traveler_id": "sample",
+   "origin": "OSL",
+   "destination": "LIS",
+   "airline": "Fictional Airlines",
+   "operating_flight": "ZZ112",
+   "departure_local": "2025-04-25T07:15",
+   "arrival_local": "2025-04-25T10:10",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-12"
+   ]
+  },
+  {
+   "id": "p13",
+   "traveler_id": "sample",
+   "origin": "LIS",
+   "destination": "PDL",
+   "airline": "Testwing",
+   "operating_flight": "ZZ113",
+   "departure_local": "2025-04-28T11:20",
+   "arrival_local": "2025-04-28T12:40",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-13"
+   ]
+  },
+  {
+   "id": "p14",
+   "traveler_id": "sample",
+   "origin": "PDL",
+   "destination": "LIS",
+   "airline": "Testwing",
+   "operating_flight": "ZZ114",
+   "departure_local": "2025-05-03T15:40",
+   "arrival_local": "2025-05-03T19:00",
+   "status": "flown",
+   "evidence_ids": [
+    "synthetic-14"
+   ]
+  },
+  {
+   "id": "p15",
+   "traveler_id": "sample",
+   "origin": "LIS",
+   "destination": "OSL",
+   "airline": "Fictional Airlines",
+   "operating_flight": "ZZ115",
+   "departure_local": "2025-05-04T12:10",
+   "arrival_local": "2025-05-04T17:05",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-15"
+   ]
+  },
+  {
+   "id": "p16",
+   "traveler_id": "sample",
+   "origin": "OSL",
+   "destination": "AMS",
+   "airline": "Placeholder Air",
+   "operating_flight": "ZZ116",
+   "departure_local": "2025-06-01T06:30",
+   "arrival_local": "2025-06-01T08:15",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-16"
+   ]
+  },
+  {
+   "id": "p17",
+   "traveler_id": "sample",
+   "origin": "AMS",
+   "destination": "GRU",
+   "airline": "Demo Atlantic",
+   "operating_flight": "ZZ117",
+   "departure_local": "2025-06-01T10:30",
+   "arrival_local": "2025-06-01T17:45",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-17"
+   ]
+  },
+  {
+   "id": "p18",
+   "traveler_id": "sample",
+   "origin": "GRU",
+   "destination": "EZE",
+   "airline": "Specimen Air",
+   "operating_flight": "ZZ118",
+   "departure_local": "2025-06-06T14:05",
+   "arrival_local": "2025-06-06T16:45",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-18"
+   ]
+  },
+  {
+   "id": "p19",
+   "traveler_id": "sample",
+   "origin": "EZE",
+   "destination": "SCL",
+   "airline": "Specimen Air",
+   "operating_flight": "ZZ119",
+   "departure_local": "2025-06-11T09:55",
+   "arrival_local": "2025-06-11T10:50",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-19"
+   ]
+  },
+  {
+   "id": "p20",
+   "traveler_id": "sample",
+   "origin": "SCL",
+   "destination": "LIM",
+   "airline": "Specimen Air",
+   "operating_flight": "ZZ120",
+   "departure_local": "2025-06-15T08:30",
+   "arrival_local": "2025-06-15T11:00",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-20"
+   ]
+  },
+  {
+   "id": "p21",
+   "traveler_id": "sample",
+   "origin": "LIM",
+   "destination": "MEX",
+   "airline": "Specimen Air",
+   "operating_flight": "ZZ121",
+   "departure_local": "2025-06-21T01:10",
+   "arrival_local": "2025-06-21T05:50",
+   "status": "flown",
+   "evidence_ids": [
+    "synthetic-21"
+   ]
+  },
+  {
+   "id": "p22",
+   "traveler_id": "sample",
+   "origin": "MEX",
+   "destination": "AMS",
+   "airline": "Demo Atlantic",
+   "operating_flight": "ZZ122",
+   "departure_local": "2025-06-27T20:40",
+   "arrival_local": "2025-06-28T16:15",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-22"
+   ]
+  },
+  {
+   "id": "p23",
+   "traveler_id": "sample",
+   "origin": "AMS",
+   "destination": "OSL",
+   "airline": "Placeholder Air",
+   "operating_flight": "ZZ123",
+   "departure_local": "2025-06-28T17:10",
+   "arrival_local": "2025-06-28T18:55",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-23"
+   ]
+  },
+  {
+   "id": "p24",
+   "traveler_id": "sample",
+   "origin": "OSL",
+   "destination": "TOS",
+   "airline": "Placeholder Air",
+   "operating_flight": "ZZ124",
+   "departure_local": "2025-07-15T09:20",
+   "arrival_local": "2025-07-15T11:15",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-24"
+   ]
+  },
+  {
+   "id": "p25",
+   "traveler_id": "sample",
+   "origin": "TOS",
+   "destination": "OSL",
+   "airline": "Placeholder Air",
+   "operating_flight": "ZZ125",
+   "departure_local": "2025-07-19T18:30",
+   "arrival_local": "2025-07-19T20:25",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-25"
+   ]
+  },
+  {
+   "id": "p26",
+   "traveler_id": "sample",
+   "origin": "OSL",
+   "destination": "ADD",
+   "airline": "Sample Airways",
+   "operating_flight": "ZZ126",
+   "departure_local": "2025-08-10T22:15",
+   "arrival_local": "2025-08-11T07:10",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-26"
+   ]
+  },
+  {
+   "id": "p27",
+   "traveler_id": "sample",
+   "origin": "ADD",
+   "destination": "CPT",
+   "airline": "Sample Airways",
+   "operating_flight": "ZZ127",
+   "departure_local": "2025-08-11T10:20",
+   "arrival_local": "2025-08-11T16:10",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-27"
+   ]
+  },
+  {
+   "id": "p28",
+   "traveler_id": "sample",
+   "origin": "CPT",
+   "destination": "JNB",
+   "airline": "Example Air",
+   "operating_flight": "ZZ128",
+   "departure_local": "2025-09-12T11:00",
+   "arrival_local": "2025-09-12T13:05",
+   "status": "flown",
+   "evidence_ids": [
+    "synthetic-28"
+   ]
+  },
+  {
+   "id": "p29",
+   "traveler_id": "sample",
+   "origin": "JNB",
+   "destination": "PER",
+   "airline": "Mock Pacific",
+   "operating_flight": "ZZ129",
+   "departure_local": "2025-09-12T17:40",
+   "arrival_local": "2025-09-13T10:10",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-29"
+   ]
+  },
+  {
+   "id": "p30",
+   "traveler_id": "sample",
+   "origin": "PER",
+   "destination": "SYD",
+   "airline": "Mock Pacific",
+   "operating_flight": "ZZ130",
+   "departure_local": "2025-09-19T10:05",
+   "arrival_local": "2025-09-19T16:35",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-30"
+   ]
+  },
+  {
+   "id": "p31",
+   "traveler_id": "sample",
+   "origin": "SYD",
+   "destination": "AKL",
+   "airline": "Mock Pacific",
+   "operating_flight": "ZZ131",
+   "departure_local": "2025-09-25T08:50",
+   "arrival_local": "2025-09-25T14:00",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-31"
+   ]
+  },
+  {
+   "id": "p32",
+   "traveler_id": "sample",
+   "origin": "AKL",
+   "destination": "SCL",
+   "airline": "Mock Pacific",
+   "operating_flight": "ZZ132",
+   "departure_local": "2025-10-01T18:30",
+   "arrival_local": "2025-10-01T14:35",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-32"
+   ]
+  },
+  {
+   "id": "p33",
+   "traveler_id": "sample",
+   "origin": "SCL",
+   "destination": "GRU",
+   "airline": "Specimen Air",
+   "operating_flight": "ZZ133",
+   "departure_local": "2025-10-01T17:55",
+   "arrival_local": "2025-10-01T21:35",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-33"
+   ]
+  },
+  {
+   "id": "p34",
+   "traveler_id": "sample",
+   "origin": "GRU",
+   "destination": "JNB",
+   "airline": "Example Air",
+   "operating_flight": "ZZ134",
+   "departure_local": "2025-10-02T00:15",
+   "arrival_local": "2025-10-02T14:40",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-34"
+   ]
+  },
+  {
+   "id": "p35",
+   "traveler_id": "sample",
+   "origin": "JNB",
+   "destination": "CPT",
+   "airline": "Example Air",
+   "operating_flight": "ZZ135",
+   "departure_local": "2025-10-02T17:00",
+   "arrival_local": "2025-10-02T19:05",
+   "status": "flown",
+   "evidence_ids": [
+    "synthetic-35"
+   ]
+  },
+  {
+   "id": "p36",
+   "traveler_id": "sample",
+   "origin": "CPT",
+   "destination": "MRU",
+   "airline": "Example Air",
+   "operating_flight": "ZZ136",
+   "departure_local": "2025-11-05T07:45",
+   "arrival_local": "2025-11-05T15:15",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-36"
+   ]
+  },
+  {
+   "id": "p37",
+   "traveler_id": "sample",
+   "origin": "MRU",
+   "destination": "CPT",
+   "airline": "Example Air",
+   "operating_flight": "ZZ137",
+   "departure_local": "2025-11-12T14:05",
+   "arrival_local": "2025-11-12T17:35",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-37"
+   ]
+  },
+  {
+   "id": "p38",
+   "traveler_id": "sample",
+   "origin": "CPT",
+   "destination": "AMS",
+   "airline": "Demo Atlantic",
+   "operating_flight": "ZZ138",
+   "departure_local": "2025-12-10T22:50",
+   "arrival_local": "2025-12-11T09:55",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-38"
+   ]
+  },
+  {
+   "id": "p39",
+   "traveler_id": "sample",
+   "origin": "AMS",
+   "destination": "OSL",
+   "airline": "Placeholder Air",
+   "operating_flight": "ZZ139",
+   "departure_local": "2025-12-11T12:30",
+   "arrival_local": "2025-12-11T14:15",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-39"
+   ]
+  }
+ ],
+ "visits": [
+  {
+   "city": "Stellenbosch",
+   "country": "ZA",
+   "date": "2025-02-08",
+   "status": "user_confirmed",
+   "note": "Synthetic: a day out by car"
+  },
+  {
+   "city": "Swakopmund",
+   "country": "NA",
+   "date": "2025-02-22",
+   "status": "documented",
+   "note": "Synthetic: hotel receipt"
+  },
+  {
+   "city": "Bergen",
+   "country": "NO",
+   "date": "2025-03-21",
+   "status": "documented",
+   "note": "Synthetic: train ticket"
+  },
+  {
+   "city": "Colonia del Sacramento",
+   "country": "UY",
+   "date": "2025-06-09",
+   "status": "documented",
+   "note": "Synthetic: ferry ticket, a country no flight shows"
+  }
+ ]
+}
