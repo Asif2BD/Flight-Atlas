@@ -15,7 +15,9 @@ import sys
 from pathlib import Path
 
 from airports import lookup
+from passport_card import CardError, load_config
 from places import country_name
+from privacy import redact
 from render_report import plain
 
 MILES = 0.621371
@@ -25,7 +27,7 @@ HEAD = ['Date', 'Departs', 'Arrives', 'From', 'From city', 'From country', 'To',
 def safe(value):
     """Text that a spreadsheet would run as a formula is kept as text."""
     value = str(value if value is not None else '')
-    return "'" + value if value[:1] in '=+-@\t\r' else value
+    return "'" + value if value.startswith(('=', '+', '-', '@', '\t', '\r')) else value
 
 
 def clock(value, leg):
@@ -43,7 +45,8 @@ def rows(summary, units='km'):
         for side in ('origin', 'destination'):
             ref = lookup(leg[side]) or {}
             ends += [leg[side], ref.get('city') or '', country_name(leg.get(side + '_country') or ref.get('country') or '')]
-        minutes, km = leg.get('scheduled_minutes'), leg.get('estimated_distance_km')
+        private = leg.get('origin_private') or leg.get('destination_private')
+        minutes, km = leg.get('scheduled_minutes'), None if private else leg.get('estimated_distance_km')  # a distance would give the place away
         yield [leg['departure_date'], clock(leg.get('departure_local'), leg), clock(leg.get('arrival_local'), leg), *map(safe, ends), safe('' if leg.get('airline') == 'Unknown airline' else leg.get('airline')), safe(leg.get('operating_flight')),
                f'{minutes // 60}h {minutes % 60:02d}m' if minutes is not None else '', round(minutes / 60, 2) if minutes is not None else '',
                round(km * (MILES if units == 'mi' else 1)) if km is not None else '', trips.get(leg['id'], ''), plain(leg.get('status'))]
@@ -53,13 +56,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('summary', type=Path)
     parser.add_argument('--out', required=True, type=Path, help='CSV file to write')
+    parser.add_argument('--config', type=Path, help='passport_card.py settings; here only leave_out and play_down matter')
     parser.add_argument('--units', choices=('km', 'mi'), default='km')
     args = parser.parse_args()
     try:
         summary = json.loads(args.summary.read_text(encoding='utf-8'))
-        table = list(rows(summary, args.units))
+        config = load_config(json.loads(args.config.read_text(encoding='utf-8')) if args.config else {}, args.config.parent if args.config else '.')
+        table = list(rows(redact(summary, config), args.units))
     except OSError as error:
         sys.exit(f'Could not read {error.filename}: {error.strerror}')
+    except CardError as error:
+        sys.exit(f'List problem: {error}')
     except (ValueError, KeyError, TypeError):
         sys.exit('This is not a summary from analyze.py; run analyze.py on the ledger first')
     if not table:
@@ -70,7 +77,8 @@ def main():
         writer.writerow([f'Distance ({args.units})' if h == 'Distance' else h for h in HEAD])
         writer.writerows(table)
     metrics = summary['metrics']
-    print(f'{len(table)} flights, {metrics["known_duration_count"]} with a known time, trips with a flight missing: {metrics.get("open_trip_count", 0)}. File: {args.out}')
+    left = metrics['flight_count'] - len(table)
+    print(f'{len(table)} flights, {sum(r[HEAD.index("Hours")] != "" for r in table)} with a known time, {left} left off as asked, trips with a flight missing: {metrics.get("open_trip_count", 0)}. File: {args.out}')
 
 
 if __name__ == '__main__':

@@ -238,6 +238,10 @@ def match_places(group, legs, places, setting, homes=()):
             missed.append(f'city {value}')
         cities |= hit
         airports |= fields
+        # Luxembourg, Djibouti: city and country share the name, so hiding one hides both.
+        same = {c for c in known if country_name(c).casefold() == want}
+        countries |= same
+        airports |= {a for a, (_, country) in air.items() if country in same}
     for value in group.get('airports', []):
         code = str(value).strip().upper()
         if code in air:
@@ -367,7 +371,7 @@ def details(f, config):
     if low:
         lines.append('Counted but not named on the card: ' + ', '.join(low))
     for stop in f['long_stops']:
-        lines.append(f'Counted for a long stop only: {stop["city"]}, {stop["hours"]} hours between flights. Ask if they left the airport; if not, add {stop["airport"]} to airport_only.')
+        lines.append(f'Counted for a long stop only: {stop["city"]}, {stop["hours"]} hours between flights. Ask if they left the airport, without quoting the hours; if not, add {stop["airport"]} to airport_only.')
     if f['open_trips']:
         lines.append(f'Open trips: {f["open_trips"]}. The picture does not show this, so say it beside the picture and ask the questions from clarify.py.')
     return '\n'.join(lines)

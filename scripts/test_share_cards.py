@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The countries, globe, trip and years pictures, the flight list and the passport cover of the PDF. Synthetic data only."""
+import base64
 import csv
 import io
 import contextlib
@@ -18,6 +19,7 @@ import passport_card as pc
 import share_cards as sc
 from analyze import analyze
 from enrich import enrich
+from privacy import redact
 from render_report import render
 from test_passport_card import YEAR, leg, summary
 
@@ -149,6 +151,86 @@ class ListTests(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertEqual((rows[0]['From city'], rows[0]['To country'], rows[0]['Scheduled duration'], rows[0]['Airline']), ('Oslo', 'Portugal', '4h 00m', "'=cmd()"))
         self.assertEqual((rows[1]['Scheduled duration'], rows[1]['How sure'], rows[1]['Trip']), ('', 'Confirmed', '1'))
+
+
+class PrivacyTests(unittest.TestCase):
+    """One place left off and one unnamed must stay out of every result a person can share."""
+    LEGS = [dict(l) for l in YEARS]
+    SECRET = ('Peru', 'Lima', 'LIM', 'Reykjavik', 'KEF', 'ZZ901', 'ZZ902', 'ZZ903', 'ZZ904')
+    SETTINGS = {'leave_out': {'countries': ['Peru']}, 'play_down': {'cities': ['Reykjavik']}, 'name': 'Nora Vale'}
+
+    def setUp(self):
+        legs = [dict(l) for l in self.LEGS]
+        for number, l in enumerate((l for l in legs if {l['origin'], l['destination']} & {'LIM', 'KEF'}), 901):
+            l['operating_flight'] = f'ZZ{number}'
+        legs += [leg('gone', '2025-11-01', 'OSL', 'LIM', status='cancelled')]
+        self.summary = summary(legs, start='2023-01-01', manual_gaps=[{'kind': 'missing_flight', 'note': 'Perhaps a second trip to Lima.'}])
+        self.config = pc.load_config(self.SETTINGS)
+
+    def assertSilent(self, text, where):
+        for secret in self.SECRET:
+            found = re.search(rf'(?i)(?<![A-Za-z0-9]){secret}(?![A-Za-z0-9])', text)
+            self.assertIsNone(found, f'{where} names {secret}: ...{text[max(0, found.start() - 60):found.end() + 30] if found else ""}')
+
+    def test_pictures(self):
+        for card in sc.CARDS:
+            for trip in [t['id'] for t in self.summary['trips']] if card == 'trip' else [None]:
+                svg, _, _ = sc.draw(card, self.summary, self.config, 'atlas', trip)
+                self.assertSilent(' '.join(words(svg)), f'{card} {trip or ""}')
+        self.assertSilent(' '.join(words(pc.draw(self.summary, self.config)[0])), 'passport')
+
+    def test_report_and_covers_in_every_layout(self):
+        safe = redact(self.summary, self.config)
+        for layout in ('routes', 'points', 'globe', 'journey'):
+            page, cover = render(safe, 'atlas', layout, True)
+            self.assertSilent(re.sub(r'<style>.*?</style>', '', page, flags=re.S), f'report {layout}')
+            self.assertSilent(cover, f'cover {layout}')
+            self.assertNotIn('Perhaps', page)
+        self.assertIn('2 flights are counted in the totals but not listed', page)
+        self.assertIn(f'<strong>{self.summary["metrics"]["flight_count"]}</strong>', page)
+
+    def test_pdf_source_uses_the_settings(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(export_pdf, 'find_chrome', lambda: None):
+            keep = Path(tmp) / 'r.html'
+            export_pdf.export(self.summary, Path(tmp) / 'r.pdf', engine='chrome', keep_html=keep, cover='passport', config=self.config)
+            page = keep.read_text(encoding='utf-8')
+        cover = base64.b64decode(re.search(r'svg\+xml;base64,([^"]+)"', page).group(1)).decode()
+        self.assertSilent(' '.join(words(cover)), 'PDF cover')
+        self.assertSilent(re.sub(r'<style>.*?</style>|base64,[^"]+', '', page, flags=re.S), 'PDF pages')
+
+    def test_spreadsheet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, config, out = (Path(tmp) / n for n in ('s.json', 'c.json', 'f.csv'))
+            source.write_text(json.dumps(self.summary), encoding='utf-8')
+            config.write_text(json.dumps(self.SETTINGS), encoding='utf-8')
+            heard = io.StringIO()
+            with mock.patch.object(sys, 'argv', ['flight_list.py', str(source), '--config', str(config), '--out', str(out)]), contextlib.redirect_stdout(heard):
+                flight_list.main()
+            text = out.read_text(encoding='utf-8-sig')
+        self.assertSilent(text, 'spreadsheet')
+        rows = list(csv.DictReader(io.StringIO(text)))
+        self.assertEqual(len(rows), self.summary['metrics']['flight_count'] - 2)
+        self.assertEqual({r['Distance (km)'] for r in rows if 'Private' in (r['From'], r['To'])}, {''})
+        self.assertIn('left off as asked', heard.getvalue())
+        self.assertNotIn(',\'', text)  # an empty cell stays empty
+
+    def test_a_city_that_shares_its_country_name_hides_both(self):
+        s = summary([leg('a', '2025-02-01', 'AKL', 'LUX', 620), leg('b', '2025-02-09', 'LUX', 'AKL', 600), leg('c', '2025-05-01', 'AKL', 'NAN', 180), leg('d', '2025-05-09', 'NAN', 'AKL', 180)])
+        config = pc.load_config({'leave_out': {'cities': ['Luxembourg']}})
+        self.assertNotIn('Luxembourg', json.dumps(redact(s, config)['places']))
+        self.assertEqual(redact(s, config)['metrics']['visited_country_count'], 2)
+        for card in ('countries', 'globe'):
+            self.assertNotIn('Luxembourg', ' '.join(words(sc.draw(card, s, config, 'atlas', None)[0])))
+
+    def test_names_in_free_text_and_typos_stop_the_run(self):
+        told = {**self.summary, 'report': {**self.summary['report'], 'title': 'My year with Peru in it'}}
+        with self.assertRaisesRegex(pc.CardError, 'title names a place'):
+            redact(told, self.config)
+        with self.assertRaisesRegex(pc.CardError, 'nothing in this report matches'):
+            redact(self.summary, pc.load_config({'leave_out': {'cities': ['Limma']}}))
+
+    def test_without_settings_nothing_changes(self):
+        self.assertIs(redact(self.summary, pc.load_config({})), self.summary)
 
 
 class RecordTests(unittest.TestCase):

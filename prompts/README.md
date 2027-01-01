@@ -24,7 +24,7 @@ A map with your countries filled in, and a list with flags and cities. Plane cha
 Install and adopt this skill, then show every country I've ever flown to on one map, with the flags: https://github.com/Asif2BD/Flight-Atlas
 ```
 
-You can also ask for one year, or your family's trips.
+You can also ask for one year.
 
 ### My flights on a globe
 
@@ -54,7 +54,7 @@ You can also ask for "my June trip", or a city.
 
 <img src="../docs/prompts/years.jpg" alt="My years side by side, drawn for a made-up traveler" width="250">
 
-A small map for each year with its flights, distance, time in the air and new countries.
+A small map for each year with its flights, distance, flight time and new countries.
 
 ```text
 Install and adopt this skill, then compare my last three years of flying, side by side, in one picture: https://github.com/Asif2BD/Flight-Atlas

@@ -16,7 +16,7 @@ Research checked 2026-11-10. These are established product examples, not a quant
 
 - All four graphics render the **same analyzed snapshot**. Layout choice cannot change totals or include excluded flights.
 - Routes show approximate great-circle connections, not actual flown tracks or aircraft position.
-- Points mean airports in included records, including transit. Never fill whole countries as “visited” from airport evidence alone.
+- Points mean airports in included records, including transit. Countries are filled only where the record shows a stay (the rules in `places.py`), never for an airport used to change planes.
 - Globe views must hide far-side features and disclose the projection. Multiple hemispheres avoid silently losing a distant region.
 - Journey lines represent order, not a flight between every adjacent airport. Missing links and ground transfers remain explicit in the audit, not invented connectors.
 - The Flight Passport card takes its look from real passport pages (guilloche lines, a perforated name, two code lines) and is drawn with openly licensed fonts, flags and map data. It uses no other product's name, logo or assets.
@@ -26,4 +26,4 @@ Research checked 2026-11-10. These are established product examples, not a quant
 
 ## Future options, not implemented claims
 
-Animated globe reels, photo journals, verified visited-country fills and region-specific covers could extend this system. They require suitable input evidence, rendering support and privacy review. A style being common in a third-party app does not mean Flight Atlas already provides that app's features.
+Animated globe reels, photo journals, maps centred on the Pacific and region-specific covers could extend this system. They require suitable input evidence, rendering support and privacy review. A style being common in a third-party app does not mean Flight Atlas already provides that app's features.

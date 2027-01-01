@@ -13,7 +13,7 @@ INTAKE = (ROOT / 'references' / 'intake.md').read_text(encoding='utf-8')
 
 class PackageTests(unittest.TestCase):
     def test_frontmatter(self):
-        match = re.match(r'^---\nname: (.+)\ndescription: (.+)\n---\n', SKILL)
+        match = re.match(r'^---\nname: (.+)\ndescription: (.+)\nmetadata:\n  version: \d+\.\d+\.\d+\n  author: M Asif Rahman\n---\n', SKILL)
         self.assertIsNotNone(match)
         name, description = match.groups()
         self.assertRegex(name, r'^[a-z0-9-]{1,64}$')
@@ -31,7 +31,8 @@ class PackageTests(unittest.TestCase):
         text = (ROOT / 'LICENSE').read_text(encoding='utf-8')
         self.assertTrue(text.startswith('MIT License'))
         self.assertIn('M Asif Rahman', text)
-        self.assertIn('MIT License', (ROOT / 'README.md').read_text(encoding='utf-8'))
+        if (ROOT / 'README.md').exists():  # the installed copy has none
+            self.assertIn('MIT License', (ROOT / 'README.md').read_text(encoding='utf-8'))
 
 
 class IntakeFlowTests(unittest.TestCase):

@@ -17,6 +17,7 @@ import argparse
 import base64
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -287,14 +288,19 @@ def draw_countries(summary, config, t, f):
         raise CardError('no country counts as visited in this period, so there is no countries picture to draw')
     visited, passed = {c['country'] for c in f['countries']}, {c['country'] for c in f['transit']}
     low = quiet(f)[2]
-    fills = {True: [], False: [], None: []}
+    fills, large = {True: [], False: [], None: []}, set()
     for code, d in country_shapes():
+        xy = [float(v) for v in re.findall(r'-?[\d.]+', d)]
+        if max(max(xy[::2]) - min(xy[::2]), max(xy[1::2]) - min(xy[1::2])) > 17:
+            large.add(code)
         fills[True if code in visited else False if code in passed else None].append(d)
-    dots, hidden_cities = [], set(quiet(f)[1])
+    dots, halos = [], {}
     for c in f['cities']:
         ref = lookup((c.get('airports') or [None])[0]) or c
         if isinstance(ref.get('lat'), (int, float)) and isinstance(ref.get('lon'), (int, float)):
             dots.append((pc.map_x(ref['lon']), pc.map_y(ref['lat'])))
+            if c['country'] not in large:  # too small to see filled in: a patch of its color stands in for it
+                halos.setdefault(c['country'], dots[-1])
     r = pc.dot_size(dots, 4.6 if len(dots) <= 60 else 3.8, 2.8)
     title = str(config.get('title') or f'{n} {one(n, "COUNTRY", "COUNTRIES")}')
     period = pc.period_title(f['start'], f['end'])
@@ -308,6 +314,7 @@ def draw_countries(summary, config, t, f):
     body = (pc.top_row(f['homes'], t)
             + f'<g stroke="{t["paper"][1]}" stroke-width="1" stroke-linejoin="round" fill-rule="evenodd"><path d="{"".join(fills[None])}" fill="{t["wave"]}" opacity=".55"/>'
             f'<path d="{"".join(fills[False])}" fill="url(#map)" opacity=".42"/><path class="visited" d="{"".join(fills[True])}" fill="url(#strong)"/></g>'
+            + '<g fill="url(#strong)" opacity=".55">' + ''.join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="11"/>' for x, y in halos.values()) + '</g>'
             + pc.dotted_name(config.get('name'), t, 880)
             + f'<g class="airports" fill="{t["dot"]}" stroke="{t["dot_edge"]}" stroke-width="{r * .31:.1f}">' + ''.join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}"/>' for x, y in dots) + '</g>'
             + heading(title, sub, t) + corner(config, t) + name_grid(f, t, 1136, bottom) + transit + pc.code_lines(f, config, t))

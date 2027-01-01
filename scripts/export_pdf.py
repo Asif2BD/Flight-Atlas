@@ -108,7 +108,8 @@ def passport_cover(document, summary, theme, config):
 
 
 def export(summary, pdf_path, theme='atlas', layout='routes', engine='auto', keep_html=None, cover='map', config=None):
-    document, _ = render(summary, theme, layout, cover_page=cover == 'map')
+    from privacy import redact
+    document, _ = render(redact(summary, config), theme, layout, cover_page=cover == 'map')
     if cover == 'passport':
         document = passport_cover(document, summary, theme, config)
     pdf_path = Path(pdf_path)
@@ -141,7 +142,7 @@ def main():
     parser.add_argument('--layout', choices=['routes', 'points', 'globe', 'journey', 'timeline'], default='routes')
     parser.add_argument('--engine', choices=['auto', 'chrome', 'weasyprint', 'wkhtmltopdf'], default='auto')
     parser.add_argument('--cover', choices=['map', 'passport'], default='map', help='first page: the map cover of the chosen layout, or the Flight Passport')
-    parser.add_argument('--config', type=Path, help='passport_card.py settings for --cover passport (name, portrait, privacy)')
+    parser.add_argument('--config', type=Path, help='passport_card.py settings: leave_out and play_down for the whole report, name and portrait for --cover passport')
     parser.add_argument('--html', type=Path, help='also keep the full HTML here')
     args = parser.parse_args()
     try:

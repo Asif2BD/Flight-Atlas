@@ -45,6 +45,10 @@ class RepoTests(unittest.TestCase):
                 if not target.startswith('http'):
                     self.assertTrue((doc.parent / target).exists(), f'{doc.name}: {target}')
 
+    def test_version_is_the_same_everywhere(self):
+        version = re.search(r'version: (\S+)', (ROOT / 'SKILL.md').read_text(encoding='utf-8')).group(1)
+        self.assertIn(f'version-{version}-', (ROOT / 'README.md').read_text(encoding='utf-8'))
+
     def test_made_up_travelers_run_clean(self):
         for name, flights, countries in (('three-years', 79, 22), ('one-trip', 5, None)):
             ledger, warnings, _ = enrich(json.loads((ROOT / f'examples/{name}.json').read_text(encoding='utf-8')))

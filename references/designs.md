@@ -31,7 +31,7 @@ Settings, all optional, in the JSON passed with `--config` (example: `assets/exa
 | `units` | `km` (default) or `mi` |
 | `homes` | Airport codes for the top row; `[]` prints none. Default: the report's home airports, three at most |
 | `issued` | Date in the code line; default is the report's `as_of` |
-| `leave_out` | `{"countries": [], "cities": [], "airports": []}`: gone from the map, flags and place counts. Flights, distance, time and airlines still include those flights |
+| `leave_out` | `{"countries": [], "cities": [], "airports": []}`: gone from the map, flags and place counts. Flights, distance, time and airlines still include those flights. A city left off keeps its country's flag, so list the country too when they mean the whole visit |
 | `play_down` | Same shape: counted and mapped, flag shown, but no name or code printed |
 
 Limits it was drawn for: 1 to 300 flights, 1 to 100 flags (two rows when there are many), names from two letters to very long ones (shortened to initials, then to the first name). The PNG needs Chrome, Chromium or Edge (set `FLIGHT_ATLAS_CHROME` if it is somewhere unusual) or the Playwright package; otherwise the HTML is kept and any browser can capture it.
@@ -46,6 +46,8 @@ Same page, palettes, `--config` settings, privacy rules and PNG step as the Flig
 | `globe` | The Earth turned to where the airports are, with every route; the far side in a small globe when it has airports | Codes for the 26 most used airports at most; one without free space beside it is left out. The script prints which airports are on the far side, so name them in the reply |
 | `trip` | A close-up map fitted to one trip, then every flight in order, with trains and ferries between them | Needs `--trip` when the summary holds several; run it without to see the list. Up to 20 flights are listed. A trip right round the world gets the flat map. Trains and ferries between two airports are dotted |
 | `years` | Up to four years as small maps with flights, distance, hours and countries; from five years a table with bars | Up to 24 years. "New" countries are new within the report, not in their life. A year covered in part says so |
+
+`leave_out` and `play_down` work the same for the PDF, the web report, its covers and the spreadsheet (`privacy.py`): pass the same `--config`. There, flights to a place left off are not listed at all, and the totals still count them.
 
 The trip card shows the dates of the flights, because that is the trip. It never says how long someone was in a country.
 

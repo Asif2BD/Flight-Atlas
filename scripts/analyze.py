@@ -273,6 +273,6 @@ def main():
     except json.JSONDecodeError as e: sys.exit(f'Ledger {a.input} is not valid JSON (line {e.lineno}, column {e.colno}): {e.msg}')
     try: result=analyze(data)
     except (ValueError,TypeError,KeyError,AttributeError) as e: sys.exit(f'Ledger problem: {e}')
-    Path(a.out).write_text(json.dumps(result,indent=2,ensure_ascii=False)+'\n')
+    Path(a.out).write_text(json.dumps(result,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
     print(json.dumps({'metrics':result['metrics'],'warnings':result['warnings']},indent=2))
 if __name__=='__main__':main()
