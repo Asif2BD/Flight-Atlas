@@ -232,6 +232,11 @@ class LayoutTests(unittest.TestCase):
         svg, _ = draw(summary(ROUND), title='W' * 200, subtitle=['PASSPORT'] * 12)
         self.assertNotIn('W' * 60, svg)
         self.assertIn('…', svg)
+        for words in (['PASSPORT'] * 12, ['P' * 300], ['PASSPORT', 'PASS'], ['جواز سفر'] * 30):
+            line = re.search(r'font-size="([\d.]+)"[^>]*xml:space="preserve">((?:<tspan>[^<]*</tspan>)+)</text>', draw(summary(ROUND), subtitle=words)[0])
+            text = re.sub(r'<[^>]+>|[\u2068\u2069]', '', line.group(2))
+            self.assertTrue(text)
+            self.assertLessEqual(card.text_width(text, float(line.group(1)), 600, 1), card.RX - card.LX - 179)
 
     def test_every_theme_and_untrusted_text(self):
         for theme in card.PALETTES:

@@ -25,7 +25,7 @@ Settings, all optional, in the JSON passed with `--config` (example: `assets/exa
 | `name` | Printed down the map's edge and in the code line. Accents are simplified; names in other scripts are set as plain text on the edge, and need `mrz_name` for the code line |
 | `mrz_name` | The code-line name when the default (last word first) is wrong, for example `"VALE<<NORA"` |
 | `portrait`, `portrait_focus` | PNG, JPEG or WebP, path relative to the config file. Cropped to a circle from the `center` (default) or the `top`. Without one, a small plane stamp is drawn |
-| `subtitle` | List of words for the small line, for example `["PASSPORT", "PASSAPORTE", "パスポート"]`. Any language, right-to-left included |
+| `subtitle` | List of words for the small line, for example `["PASSPORT", "PASSAPORTE", "パスポート"]`. Any language, right-to-left included. Words that do not fit on the line are dropped from the end |
 | `subtitle_font` | Font file for a script the computer has no font for |
 | `title` | Replaces "2025 FLIGHT PASSPORT"; otherwise the period comes from the report dates |
 | `units` | `km` (default) or `mi` |
