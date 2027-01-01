@@ -28,7 +28,7 @@ When the request already names its result, as the ready-made prompts on the GitH
 3. **Draw before you ask.** Make the first version from what you found, look at it, and send it. In the same message give the headline numbers, the countries or flights that are inferred rather than confirmed, and the open questions from `clarify.py`, at most five and numbered. End with one line on what they can change: name, photo, colors, or a place to leave off. They see it first and decide about sharing later.
 4. **Redraw the same picture** when they answer. Ask the next questions only if some are still open.
 
-For everything they ever flew, search one year at a time from the newest back, stop after two empty years in a row, and name the years that look thin. For one trip, find the flight home first, then work back to the day they left, and set the report dates to those two days. For several years, say when one year's mail is thinner than the rest, because that looks like flying less.
+For everything they ever flew, first find their oldest flight mail, then search one year at a time from the newest back to it. Empty years in between are normal. Name the years that look thin. For one trip, find the flight home first, then work back to the day they left, and set the report dates to those two days. For several years, say when one year's mail is thinner than the rest, because that looks like flying less.
 
 Asked to install or adopt the skill from a link? It is installed only where the app lets you add skills and you saw it there. Otherwise say once that you are using it in this chat and that the ZIP on the GitHub page keeps it. If this app cannot run Python, say so plainly instead of drawing something similar another way.
 
