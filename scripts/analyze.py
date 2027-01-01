@@ -73,6 +73,28 @@ def duration(leg, warnings):
     if calculated is not None: return calculated,'schedule_calculated'
     return None,'unknown'
 
+def place_corrections(data, homes, airports, start, end, asof, warnings):
+    """Checked `visits` and `airport_only` entries; anything unusable is dropped with a warning, never guessed."""
+    visits=[]
+    for i,v in enumerate(data.get('visits') or [],1):
+        name=(v.get('city') or v.get('country') or 'without a place') if isinstance(v,dict) else 'not an object'
+        reason=None; day=None
+        if not isinstance(v,dict): reason='is not an object'
+        elif v.get('status') not in {'user_confirmed','documented'}: reason='needs status user_confirmed or documented'
+        elif not (isinstance(v.get('country'),str) and len(v['country'])==2 and v['country'].isalpha()): reason='needs a two-letter ISO country code'
+        elif v.get('date'):
+            try: day=date(str(v['date'])[:10])
+            except ValueError: reason='has a date that is not YYYY-MM-DD'
+            if day and not start<=day<=end: reason='is dated outside the report period'
+            elif day and day>asof: reason='is dated after the evidence cutoff'
+        if reason: warnings.append(f'visit {i} ({name}) ignored: {reason}'); continue
+        visits.append({**v,'country':v['country'].upper()})
+    codes=[code(c) for c in data.get('airport_only') or []]
+    for c in codes:
+        if c in homes: warnings.append(f'airport_only {c} ignored: it is a home airport')
+        elif c not in airports: warnings.append(f'airport_only {c} matches no counted flight')
+    return visits,[c for c in codes if c not in homes]
+
 def analyze(data):
     if not isinstance(data,dict): raise ValueError('ledger must be a JSON object')
     if data.get('schema_version')!=1: raise ValueError('schema_version must be 1')
@@ -203,7 +225,8 @@ def analyze(data):
     outside=sorted((byid[x['id']] for x in own_excluded if x['reason']=='outside departure-date window'),key=lambda l:(str(l.get('departure_date')),str(l.get('departure_scheduled') or '')))
     before=next((l for l in reversed(outside) if str(l.get('departure_date'))[:10]<str(start)),None)
     after=next((l for l in outside if str(l.get('departure_date'))[:10]>str(end)),None)
-    visited=find_places(selected,homes,byid,closed_ground,before,after)
+    visits,airport_only=place_corrections(data,homes,{l[s] for l in selected for s in ('origin','destination')},start,end,asof,warnings)
+    visited=find_places(selected,homes,byid,closed_ground,before,after,visits,airport_only)
     for l in selected:
         l.pop('_sort')
         if l['scheduled_minutes'] is None: gaps.append({'kind':'unknown_duration','after_id':l['id'],'note':'Recorded flight has no reconciled scheduled duration; no hours assigned.'})

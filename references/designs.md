@@ -12,6 +12,30 @@ All themes use the same reviewed snapshot. Never change counts to fit a design.
 - **Boarding Pass**: warm paper palette and ticket-inspired typography. Good for a souvenir; do not recreate real boarding pass barcodes or sensitive ticket data.
 - **Executive**: compact white analytical layout, clear bars and evidence coverage. Good for comparison across years and auditing gaps.
 
+## Flight Passport card (`scripts/passport_card.py`)
+
+A fifth design, for sharing rather than for the report: one passport-style page at story size (1080 × 1920, saved at 2160 × 3840). It is its own script, not a `--layout` of the report, and takes the same four palettes with `--theme`. Offer it when someone wants one picture of their year; pair it with any report layout when they want both.
+
+On the card: home airport codes, route map (each airport pair once, routes over the Pacific split at the map's edge), flags of countries visited, then after a thin bar the countries where they only changed planes, title and period, flights, distance, scheduled flight time, times around the Earth (equator, 40,075 km), the way to the Moon (mean distance, 384,400 km; "trips to the Moon" from one full way up), countries, cities, airports, airlines, and two playful code lines. The code lines are decoration: never put a real document number, booking reference or birth date there. The creator credit and one line on how time and distance are measured sit under the page. If some flights have no time or position, or rest on a booking alone, the card says for how many.
+
+Settings, all optional, in the JSON passed with `--config` (example: `assets/example-passport-card.json`):
+
+| Setting | What it does |
+| --- | --- |
+| `name` | Printed down the map's edge and in the code line. Accents are simplified; names in other scripts are set as plain text on the edge, and need `mrz_name` for the code line |
+| `mrz_name` | The code-line name when the default (last word first) is wrong, for example `"VALE<<NORA"` |
+| `portrait`, `portrait_focus` | PNG, JPEG or WebP, path relative to the config file. Cropped to a circle from the `center` (default) or the `top`. Without one, a small plane stamp is drawn |
+| `subtitle` | List of words for the small line, for example `["PASSPORT", "PASSAPORTE", "パスポート"]`. Any language, right-to-left included. Words that do not fit on the line are dropped from the end |
+| `subtitle_font` | Font file for a script the computer has no font for |
+| `title` | Replaces "2025 FLIGHT PASSPORT"; otherwise the period comes from the report dates |
+| `units` | `km` (default) or `mi` |
+| `homes` | Airport codes for the top row; `[]` prints none. Default: the report's home airports, three at most |
+| `issued` | Date in the code line; default is the report's `as_of` |
+| `leave_out` | `{"countries": [], "cities": [], "airports": []}`: gone from the map, flags and place counts. Flights, distance, time and airlines still include those flights |
+| `play_down` | Same shape: counted and mapped, flag shown, but no name or code printed |
+
+Limits it was drawn for: 1 to 300 flights, 1 to 100 flags (two rows when there are many), names from two letters to very long ones (shortened to initials, then to the first name). The PNG needs Chrome, Chromium or Edge (set `FLIGHT_ATLAS_CHROME` if it is somewhere unusual) or the Playwright package; otherwise the HTML is kept and any browser can capture it.
+
 ## Standard composition
 
 Cover: period, title, the chosen geographic or chronological graphic, recorded segments and scheduled hours with timed denominator. Avoid a cover crowded with every airport label; prioritize meaningful hubs, give remaining codes in the ledger. Route direction is from origin to destination, not inferred from a curve alone; preserve an origin→destination list.

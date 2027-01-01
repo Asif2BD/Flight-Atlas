@@ -15,6 +15,11 @@ went, so this keeps two lists apart:
 Home airports are visited by definition and are marked as home. Nothing here adds a flight or a
 visit; a person who left the airport on a short connection still shows as transit, so the visited
 count is a floor, not a ceiling.
+
+Flights miss places people reach by road or rail, and a long stop is not always a visit. Two optional
+ledger lists correct that from evidence: `visits` (cities or countries the person was in, with a
+documented or user-confirmed source) and `airport_only` (airports where they never left the airport,
+or only landed there to go somewhere else).
 """
 import csv
 import datetime as dt
@@ -105,7 +110,7 @@ def _city(code, leg, side):
     return ((ref or {}).get('city') or code), (leg.get(side + '_country') or (ref or {}).get('country') or '')
 
 
-def places(legs, homes=(), timing=None, ground=(), before=None, after=None):
+def places(legs, homes=(), timing=None, ground=(), before=None, after=None, visits=(), airport_only=()):
     """`legs` are included legs in time order (dicts with origin, destination, departure_date, countries).
 
     `timing` maps leg id -> the full ledger row (for arrival_scheduled / departure_scheduled), when the
@@ -113,7 +118,10 @@ def places(legs, homes=(), timing=None, ground=(), before=None, after=None):
     the places listed in their `via` (city, ISO country, optional lat/lon) were stops on the way and
     count as visited. `before` and `after` are the traveler's nearest flights just outside the report
     period; they are never counted, but they decide whether the first and last airports were a stay or
-    only a connection. Returns cities, countries, transit airports and counts.
+    only a connection. `visits` are checked places outside the flight record (`country`, usually with
+    `city`, optional `date`, `lat`, `lon`); one without a city counts the country only. `airport_only`
+    holds airport codes to treat as transit whatever the timing says; homes are never changed.
+    Returns cities, countries, transit airports and counts.
     """
     timing = timing or {}
     homes = set(homes)
@@ -160,17 +168,27 @@ def places(legs, homes=(), timing=None, ground=(), before=None, after=None):
         # Unknown timing counts as a connection, so the visited list never claims more than the record shows.
         mark(passed if connection(leg, nxt) else stayed, code, leg, 'destination', leg['departure_date'])
 
+    for code in set(airport_only) - homes:
+        entry = stayed.pop(code, None)
+        if entry:
+            other = passed.get(code)
+            if other:
+                entry = {**entry, 'times': entry['times'] + other['times'], 'first_date': min(entry['first_date'], other['first_date'])}
+            passed[code] = entry
+
     cities = {}
     byid = {l.get('id'): l for l in legs}
-    for g in ground:
-        for stop in g.get('via') or []:
-            if not isinstance(stop, dict) or not stop.get('city'):
-                continue
-            after = byid.get(g.get('after_id')) or {}
-            day = str(stop.get('date') or g.get('date') or after.get('departure_date') or '')[:10]
-            key = (stop['city'], str(stop.get('country') or '').upper())
-            c = cities.setdefault(key, {'city': stop['city'], 'country': key[1], 'airports': [], 'first_date': day, 'home': False})
-            c['first_date'] = min(c['first_date'], day) if c['first_date'] else day
+    stops = [(stop, g) for g in ground for stop in g.get('via') or []] + [(stop, {}) for stop in visits]
+    known = {(e['city'].casefold(), e['country']): (e['city'], e['country']) for e in stayed.values()}
+    for stop, g in stops:
+        if isinstance(stop, dict) and stop.get('city'):
+            after_leg = byid.get(g.get('after_id')) or {}
+            day = str(stop.get('date') or g.get('date') or after_leg.get('departure_date') or '')[:10]
+            city, country = known.get((str(stop['city']).strip().casefold(), str(stop.get('country') or '').upper()),
+                                      (str(stop['city']).strip(), str(stop.get('country') or '').upper()))
+            known[(city.casefold(), country)] = (city, country)  # "cape town" and "Cape Town" are one city
+            c = cities.setdefault((city, country), {'city': city, 'country': country, 'airports': [], 'first_date': day, 'home': False})
+            c['first_date'] = min(filter(None, (c['first_date'], day)), default='')
             for k in ('lat', 'lon'):
                 if isinstance(stop.get(k), (int, float)):
                     c[k] = stop[k]
@@ -179,7 +197,7 @@ def places(legs, homes=(), timing=None, ground=(), before=None, after=None):
         c = cities.setdefault(key, {'city': entry['city'], 'country': entry['country'], 'airports': [], 'first_date': entry['first_date'],
                                     'home': False})
         c['airports'].append(entry['airport'])
-        c['first_date'] = min(c['first_date'], entry['first_date'])
+        c['first_date'] = min(filter(None, (c['first_date'], entry['first_date'])), default='')
         c['home'] = c['home'] or entry['airport'] in homes
     countries = {}
     for c in cities.values():
@@ -188,11 +206,17 @@ def places(legs, homes=(), timing=None, ground=(), before=None, after=None):
         k = countries.setdefault(c['country'], {'country': c['country'], 'name': country_name(c['country']), 'cities': [],
                                                 'first_date': c['first_date'], 'home': False})
         k['cities'].append(c['city'])
-        k['first_date'] = min(k['first_date'], c['first_date'])
+        k['first_date'] = min(filter(None, (k['first_date'], c['first_date'])), default='')
         k['home'] = k['home'] or c['home']
+    for v in visits:
+        country = str(v.get('country') or '').upper()
+        if country and not v.get('city'):
+            day = str(v.get('date') or '')[:10]
+            k = countries.setdefault(country, {'country': country, 'name': country_name(country), 'cities': [], 'first_date': day, 'home': False})
+            k['first_date'] = min(filter(None, (k['first_date'], day)), default='')
     transit_only = sorted({e['country'] for e in passed.values() if e['country'] and e['country'] not in countries})
-    city_list = sorted(cities.values(), key=lambda c: (c['first_date'], c['city']))
-    country_list = sorted(countries.values(), key=lambda c: (c['first_date'], c['name']))
+    city_list = sorted(cities.values(), key=lambda c: (c['first_date'] or '9999', c['city']))
+    country_list = sorted(countries.values(), key=lambda c: (c['first_date'] or '9999', c['name']))
     transit = sorted(({k: e[k] for k in ('airport', 'city', 'country', 'times')} for code, e in passed.items() if code not in stayed),
                      key=lambda e: e['airport'])
     return {'cities': city_list, 'countries': country_list, 'transit_airports': transit,

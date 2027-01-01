@@ -30,6 +30,9 @@ WIN_APPS = (r'C:\Program Files\Google\Chrome\Application\chrome.exe',
 
 
 def find_chrome():
+    override = os.environ.get('FLIGHT_ATLAS_CHROME')
+    if override and os.path.exists(override):
+        return override
     for name in CHROMES:
         path = shutil.which(name)
         if path:
@@ -37,6 +40,12 @@ def find_chrome():
     for path in MAC_APPS + WIN_APPS:
         if os.path.exists(path):
             return path
+    # Browsers that Playwright downloaded are not on the PATH.
+    for root in filter(None, (os.environ.get('PLAYWRIGHT_BROWSERS_PATH'), os.path.expanduser('~/.cache/ms-playwright'), '/opt/pw-browsers')):
+        for pattern in ('chromium-*/chrome-linux*/chrome', 'chromium_headless_shell-*/chrome-*/*headless*shell'):
+            found = [p for p in sorted(Path(root).glob(pattern), reverse=True) if os.access(p, os.X_OK)]
+            if found:
+                return str(found[0])
     return None
 
 

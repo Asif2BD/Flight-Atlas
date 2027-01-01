@@ -1,7 +1,7 @@
 # Flight Atlas ledger v1
 
 Flight Atlas by M Asif Rahman · [AR.bd](https://AR.bd)
-JSON object: `schema_version: 1`, `report`, `legs`, optional `ground_segments` and `manual_gaps`.
+JSON object: `schema_version: 1`, `report`, `legs`, optional `ground_segments`, `manual_gaps`, `visits` and `airport_only`.
 
 `report`: title, start_date and end_date (inclusive YYYY-MM-DD), as_of (ISO date), inclusion_mode (`reconstructed` default or `confirmed`), coverage_note (sources searched and limitations in safe prose). Scope is origin-local departure date. Never include future flights in historical totals, even in a full-year requested window.
 
@@ -22,6 +22,10 @@ The analyzer accepts an advertised duration without timestamps, or calculates fr
 Partial date records (`2025-09`, unknown day) are retained as unresolved exclusions, not forced onto a date. If the user confirms the precise date, update with provenance and re-run. Exact-date legs with missing durations still count in the included flight count; no hours are assigned.
 
 Each `ground_segments` item: id, from, to (same airport/location identifiers as the linked flights), after_id and before_id (exact flight IDs), status (`user_confirmed` or `documented` for closure), mode, note. Optional `via`: the stops on the way, each `{city, country (ISO alpha-2), lat, lon, date}` (a bus Vienna → Prague → Berlin lists Prague); they count as cities visited. Keep inferred ground transfers as manual gaps, not closure. Ground entries never affect flight totals.
+
+`visits` (optional): places the person was in that no flight shows, or a short stop where they did go into the city. Each is `{city, country (ISO alpha-2), date, status, note}` plus optional `lat`/`lon` for a map pin; `status` must be `documented` or `user_confirmed`. Leave `city` out to count only the country (a drive through the countryside). They add to cities and countries visited, move a country out of transit, and never change flight totals. Entries without a usable status or country, or dated outside the period or after `as_of`, are ignored with a warning.
+
+`airport_only` (optional): list of airport codes to count as transit whatever the timing says, for a long stop where they never left the airport, or an airport used only to reach another town (add that town to `visits`). Homes are never changed.
 
 `manual_gaps`: objects containing kind, note, optional after_id/before_id/from/to. Kind `hint` answers nothing: its note (what a search found, such as an arrival card, a hotel or a taxi from an airport) is shown with the matching question so the person can answer in a word. Useful kinds include missing_flight, unknown_duration, open_trip, boundary_context, date_unknown, unverified_ground. Use `boundary_context` for out-of-range flights, not duplicated included legs.
 

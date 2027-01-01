@@ -27,11 +27,36 @@ Then choose a **visualization layout**, not just a color:
 | **World Globe** (`globe`) | Orthographic hemispheres with geographic depth and horizon clipping |
 | **Journey Ribbon / Timeline** (`journey`) | A chronological travel narrative rather than a map-led cover |
 
+Want just one picture to share? The **Flight Passport** puts the whole year on a single phone-sized card.
+
 Choose colors separately: **Atlas**, **Midnight**, **Boarding Pass**, or **Executive**. Every layout works with every palette. All gallery examples use the same synthetic records, so the differences are composition and encoding, not altered numbers.
 
-These original designs draw on established conventions from Flighty, Pin Traveler, TravelBoast, Polarsteps and Skratch. See [research and sources](references/design-research.md); no third-party artwork or product UI is copied.
+These original designs draw on established conventions in travel and flight-history apps. See [research and sources](references/design-research.md); no third-party artwork or product UI is copied.
 
 If you already specify the dates and design, it gets straight to work. “Annual” describes the report period: it does not create a recurring task or subscription.
+
+## Flight Passport: one picture of your year
+
+<img src="docs/previews/flight-passport.png" alt="Flight Passport card for a made-up traveler: route map, flags, 39 flights, 133,642 km, 16 countries" width="360">
+
+A tall, story-sized card with your route map, the flags of the countries you visited, and your numbers: flights, distance, flight time, countries (those where you only changed planes are shown apart), cities, airports and airlines. It also works out how many times around the Earth you went, and how far along the way to the Moon.
+
+- Any year or date range, any home airports, 2 flights or 200.
+- Your name, portrait and extra languages are optional.
+- Leave a place off the card, or count it without naming it. It never shows how many nights you spent anywhere.
+- The list behind every number comes with it, so you can check it before you post.
+
+The traveler above is made up. Ask for *"my 2025 flight passport"*, or draw the example yourself:
+
+```bash
+mkdir -p output
+python3 scripts/enrich.py assets/example-passport-ledger.json --out output/passport-ledger.json
+python3 scripts/analyze.py output/passport-ledger.json --out output/passport-summary.json
+python3 scripts/passport_card.py output/passport-summary.json \
+  --config assets/example-passport-card.json --out output/flight-passport.png
+```
+
+The PNG needs Chrome, Chromium or Edge on the computer; `--out card.html` and `--out card.svg` need nothing. All settings are in [the design guide](references/designs.md).
 
 ## Gallery and working examples
 
@@ -53,6 +78,7 @@ The previews below are original graphics built from one shared synthetic multi-r
 - **Every trip, start to finish**: flights grouped into trips from your home airport(s) and back, with dates, route, flights and hours for each.
 - **Questions instead of guesses**: when a trip has an outbound but no return (or the other way round), it asks you about that exact flight, and you can answer in a word or send the e-ticket, boarding pass or a screenshot.
 - **A gap audit** that distinguishes missing flights from trains, cars, airport transfers and trips spanning calendar years.
+- **A Flight Passport card**: one phone-sized picture of the year, made for sharing, with places you can leave out.
 - **A full PDF report** (cover page, maps, charts, every trip and every flight) or just the cover image; offline HTML reports and standalone SVG covers too.
 
 The skill is designed for more than a pretty map. It handles cancelled and missed flights, replacement tickets, codeshares, forwarded confirmations, unknown durations and incomplete inbox history. It never creates a return flight just to make the map look complete.
@@ -61,7 +87,7 @@ The skill is designed for more than a pretty map. It handles cancelled and misse
 
 This repository contains the complete skill at its root. Use an assistant that supports folder-based skills, connected email search/read tools and Python code execution.
 
-The `docs/` gallery and this README are for people browsing GitHub; the assistant doesn't need them. `scripts/package_skill.py` builds a clean copy with only the skill files (`SKILL.md`, `LICENSE`, `agents/`, `assets/`, `references/`, `scripts/`), about 0.7 MB zipped instead of 3 MB:
+The `docs/` gallery and this README are for people browsing GitHub; the assistant doesn't need them. `scripts/package_skill.py` builds a clean copy with only the skill files (`SKILL.md`, `LICENSE`, `agents/`, `assets/`, `references/`, `scripts/`), about 1.1 MB zipped instead of 4 MB:
 
 ```bash
 git clone https://github.com/Asif2BD/Flight-Atlas.git && cd Flight-Atlas
@@ -139,7 +165,7 @@ done
 
 This loop deliberately keeps the color identical to demonstrate structural differences. PNG export uses an SVG renderer such as Inkscape; no image-generation model is used for geographic data.
 
-For your own data, follow the [ledger contract](references/data-contract.md), keep it in a private directory, then run the same commands. Write ticket times as printed (`departure_local`, `arrival_local`) and let `enrich.py` add airport coordinates, countries, time zones and DST-correct offsets from the bundled airport table; look up a code with `python3 scripts/airports.py DXB`. To read an exported email cheaply, `python3 scripts/trim_email.py message.eml` keeps only its itinerary lines. Do not commit personal travel records into this public repository.
+For your own data, follow the [ledger contract](references/data-contract.md), keep it in a private directory, then run the same commands. Write ticket times as printed (`departure_local`, `arrival_local`) and let `enrich.py` add airport coordinates, countries, time zones and DST-correct offsets from the bundled airport table; look up a code with `python3 scripts/airports.py LIS`. To read an exported email cheaply, `python3 scripts/trim_email.py message.eml` keeps only its itinerary lines. Do not commit personal travel records into this public repository.
 
 ## How the numbers work
 
@@ -179,6 +205,7 @@ scripts/render_report.py    Offline HTML, SVG maps, charts and covers
 scripts/layouts.py          Airport Pins, World Globe and Journey Ribbon graphics
 scripts/trips.py            Groups flights into trips and finds open outbound/return legs
 scripts/clarify.py          Words the open-trip questions as one chat message
+scripts/passport_card.py    Flight Passport: the phone-sized picture, as PNG, HTML or SVG
 scripts/export_pdf.py       Full report PDF (cover page, trips, ledger) with any available engine
 scripts/package_skill.py    Builds the clean installable folder and zip (no docs/)
 scripts/test_*.py           Synthetic regression tests
@@ -186,6 +213,7 @@ references/                Evidence rules, data contract, designs and QA
 assets/themes.json          Four ready-made visual themes
 assets/world-land.geojson   Natural Earth geographic geometry
 assets/airports.csv         IATA airport coordinates, countries and time zones (MIT, mwgg/Airports)
+assets/passport/            Fonts, flags and preview for the Flight Passport, with their licences
 assets/example-ledger.json  Safe synthetic input
 assets/template-preview.png Design gallery shown when choosing a layout
 docs/previews/              GitHub gallery only; not part of the installed skill
@@ -205,4 +233,4 @@ Tests cover the airport table, DST conversion and gaps, email trimming, time-zon
 
 **Flight Atlas by M Asif Rahman · [AR.bd](https://AR.bd).** Preserve this creator credit and website link in the skill, documentation, reports and previews. On personal reports and covers the credit is a small footer line ("Made with Flight Atlas by M Asif Rahman · AR.bd"), so people are comfortable sharing their own cover. Individual reports remain evidence-based reconstructions for their users, not travel records independently verified by the creator.
 
-Coastlines: [Natural Earth](https://www.naturalearthdata.com/), public domain. See [map attribution](assets/MAP-LICENSE.md). Airport data: [mwgg/Airports](https://github.com/mwgg/Airports), MIT. See [airport data attribution](assets/AIRPORTS-LICENSE.md). Code and documentation are released under the [MIT License](LICENSE), © 2026 M Asif Rahman.
+Coastlines: [Natural Earth](https://www.naturalearthdata.com/), public domain. See [map attribution](assets/MAP-LICENSE.md). Airport data: [mwgg/Airports](https://github.com/mwgg/Airports), MIT. See [airport data attribution](assets/AIRPORTS-LICENSE.md). Flight Passport card: [Barlow](https://github.com/jpt/barlow) and [IBM Plex Mono](https://github.com/IBM/plex) fonts, SIL Open Font License; flags from [circle-flags](https://github.com/HatScripts/circle-flags), MIT. See [card attribution](assets/passport/LICENSES.md). Code and documentation are released under the [MIT License](LICENSE), © 2026 M Asif Rahman.
