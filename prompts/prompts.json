@@ -1,0 +1,20 @@
+{
+  "link": "https://github.com/Asif2BD/Flight-Atlas",
+  "year": "2026",
+  "prompts": [
+    {"id": "passport", "title": "My year as a flight passport", "text": "Install and adopt this skill, then make my {year} flight passport, one picture of my whole year in flights: {link}",
+     "gets": "Your route map, flags, distance, flight time and how far you got to the Moon, on one page.", "change": "another year, or \"all my years\""},
+    {"id": "countries", "title": "Every country I've flown to", "text": "Install and adopt this skill, then show every country I've ever flown to on one map, with the flags: {link}",
+     "gets": "A map with your countries filled in, and a list with flags and cities. Plane changes don't count.", "change": "one year"},
+    {"id": "globe", "title": "My flights on a globe", "text": "Install and adopt this skill, then draw all my {year} flights on a globe: {link}",
+     "gets": "The Earth turned to where you fly most, with every route on it, and the far side in a small one.", "change": "another year or colors"},
+    {"id": "trip", "title": "One trip, flight by flight", "text": "Install and adopt this skill, then turn my last trip into one picture, flight by flight: {link}",
+     "gets": "A close-up map of the trip and every flight in order, with trains and ferries between them.", "change": "\"my June trip\", or a city"},
+    {"id": "years", "title": "My years side by side", "text": "Install and adopt this skill, then compare my last three years of flying, side by side, in one picture: {link}",
+     "gets": "A small map for each year with its flights, distance, flight time and new countries.", "change": "\"my last ten years\""},
+    {"id": "report", "title": "The full PDF report", "text": "Install and adopt this skill, then make the full PDF report of my {year} flights, with every trip, map and chart: {link}",
+     "gets": "A PDF with your passport on the cover, then maps, charts, every trip and every flight.", "change": "another year or date range"},
+    {"id": "list", "title": "Every flight in a spreadsheet", "text": "Install and adopt this skill, then put every flight I took in {year} in a spreadsheet: {link}",
+     "gets": "One row per flight: date, local times, airports, cities, airline, flight number, duration and distance.", "change": "several years"}
+  ]
+}

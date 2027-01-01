@@ -56,6 +56,16 @@ def with_chrome(binary, html_path, pdf_path):
     return result.returncode == 0 and Path(pdf_path).exists() and Path(pdf_path).stat().st_size > 0
 
 
+def with_devtools(binary, html_path, pdf_path):
+    """Chrome over its DevTools pipe. Tried first: some builds hang or do nothing on --print-to-pdf."""
+    from passport_card import devtools  # imported here because passport_card needs find_chrome from this module
+    data = devtools(binary, html_path, 'Page.printToPDF', timeout=120, printBackground=True, preferCSSPageSize=True)
+    if data and data.startswith(b'%PDF'):
+        Path(pdf_path).write_bytes(data)
+        return True
+    return False
+
+
 def with_weasyprint(html_path, pdf_path):
     try:
         import weasyprint  # optional
@@ -84,8 +94,24 @@ def page_count(pdf_path):
     return max(counts) if counts else None
 
 
-def export(summary, pdf_path, theme='atlas', layout='routes', engine='auto', keep_html=None):
-    document, _ = render(summary, theme, layout, cover_page=True)
+def passport_cover(document, summary, theme, config):
+    """Put the Flight Passport on the first page, edge to edge, in place of the map cover."""
+    import base64
+    from passport_card import PALETTES, draw  # needs find_chrome from this module, so not imported at the top
+    svg, _ = draw(summary, config, theme)
+    svg = re.sub(r'<g class="pattern".*?</g></g>', '', svg, flags=re.S)  # its letters would fill the PDF's copyable text
+    top, middle, end = PALETTES[theme]['back']
+    page = (f'<style>@page card{{margin:0}}.card-page{{display:flex;justify-content:center;background:linear-gradient({top},{middle},{end})}}.card-page img{{display:block;width:100%;max-width:560px;height:auto}}'
+            '@media print{.card-page{page:card;break-after:page;width:100%;height:100vh;-webkit-print-color-adjust:exact;print-color-adjust:exact}.card-page img{width:auto;max-width:none;height:100vh}}</style>'
+            f'<section class="card-page" aria-label="Flight passport"><img alt="Flight passport" src="data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}"></section>')
+    return document.replace('<main>', page + '<main>', 1)
+
+
+def export(summary, pdf_path, theme='atlas', layout='routes', engine='auto', keep_html=None, cover='map', config=None):
+    from privacy import redact
+    document, _ = render(redact(summary, config), theme, layout, cover_page=cover == 'map')
+    if cover == 'passport':
+        document = passport_cover(document, summary, theme, config)
     pdf_path = Path(pdf_path)
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
     html_path = Path(keep_html) if keep_html else Path(tempfile.mkdtemp()) / 'flight-report.html'
@@ -93,6 +119,7 @@ def export(summary, pdf_path, theme='atlas', layout='routes', engine='auto', kee
     attempts = []
     chrome = find_chrome() if engine in ('auto', 'chrome') else None
     if chrome:
+        attempts.append(('chrome', lambda: with_devtools(chrome, html_path, pdf_path)))
         attempts.append(('chrome', lambda: with_chrome(chrome, html_path, pdf_path)))
     if engine in ('auto', 'weasyprint'):
         attempts.append(('weasyprint', lambda: with_weasyprint(html_path, pdf_path)))
@@ -101,8 +128,10 @@ def export(summary, pdf_path, theme='atlas', layout='routes', engine='auto', kee
     for name, attempt in attempts:
         try:
             if attempt():
+                if not keep_html:  # a private report does not stay behind in the temporary folder
+                    shutil.rmtree(html_path.parent, ignore_errors=True)
                 return name, html_path
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, ValueError, subprocess.SubprocessError):
             continue
     return None, html_path
 
@@ -114,18 +143,28 @@ def main():
     parser.add_argument('--theme', choices=['atlas', 'midnight', 'boarding-pass', 'executive'], default='atlas')
     parser.add_argument('--layout', choices=['routes', 'points', 'globe', 'journey', 'timeline'], default='routes')
     parser.add_argument('--engine', choices=['auto', 'chrome', 'weasyprint', 'wkhtmltopdf'], default='auto')
+    parser.add_argument('--cover', choices=['map', 'passport'], default='map', help='first page: the map cover of the chosen layout, or the Flight Passport')
+    parser.add_argument('--config', type=Path, help='passport_card.py settings: leave_out and play_down for the whole report, name and portrait for --cover passport')
     parser.add_argument('--html', type=Path, help='also keep the full HTML here')
     args = parser.parse_args()
     try:
+        from passport_card import CardError, load_config
         summary = json.loads(args.summary.read_text(encoding='utf-8'))
+        config = load_config(json.loads(args.config.read_text(encoding='utf-8')) if args.config else {}, args.config.parent if args.config else '.')
     except (OSError, json.JSONDecodeError) as error:
-        sys.exit(f'Could not read summary: {error}')
-    html_out = args.html or args.out.with_suffix('.html')
-    engine, html_path = export(summary, args.out, args.theme, args.layout, args.engine, html_out)
+        sys.exit(f'Could not read summary or config: {error}')
+    except CardError as error:
+        sys.exit(f'Cover problem: {error}')
+    try:
+        engine, html_path = export(summary, args.out, args.theme, args.layout, args.engine, args.html, args.cover, config)
+    except CardError as error:
+        sys.exit(f'Cover problem: {error}')
     if not engine:
+        if not args.html:
+            html_path = shutil.move(str(html_path), args.out.with_suffix('.html'))
         sys.exit(f'No PDF engine found (Chrome, Chromium, Edge, WeasyPrint or wkhtmltopdf). '
                  f'The full report is at {html_path}: open it in a browser and use Print > Save as PDF.')
-    print(json.dumps({'pdf': str(args.out), 'pages': page_count(args.out), 'engine': engine, 'html': str(html_path)}))
+    print(json.dumps({'pdf': str(args.out), 'pages': page_count(args.out), 'engine': engine, **({'html': str(html_path)} if args.html else {})}))
 
 
 if __name__ == '__main__':

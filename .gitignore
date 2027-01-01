@@ -7,4 +7,4 @@ output/
 private/
 ledger.json
 summary.json
-dist/
+dist/flight-atlas/

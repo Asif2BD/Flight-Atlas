@@ -31,6 +31,7 @@ except ImportError:  # used on its own
     lookup = None
 
 STAY_HOURS = 16
+LONG_STOP_HOURS = 48  # a stop on the way this short may have been spent at the airport: counted, but worth asking
 TIMING = ('arrival_local', 'departure_local', 'scheduled_minutes')
 ASSETS = Path(__file__).resolve().parent.parent / 'assets'
 _NAMES = None
@@ -125,7 +126,7 @@ def places(legs, homes=(), timing=None, ground=(), before=None, after=None, visi
     """
     timing = timing or {}
     homes = set(homes)
-    stayed, passed = {}, {}
+    stayed, passed, long_stops = {}, {}, {}
 
     def full(leg):
         # Display legs may drop timing fields; take them back from the ledger row (landing date, local times).
@@ -134,6 +135,8 @@ def places(legs, homes=(), timing=None, ground=(), before=None, after=None, visi
         return {**leg, **{k: v for k, v in extra.items() if k.endswith('_scheduled')}, **{k: v for k, v in extra.items() if k in TIMING}}
 
     def mark(table, code, leg, side, date):
+        if side == 'destination':  # they got there the day it landed, when that is known
+            date = str(full(leg).get('arrival_local') or full(leg).get('arrival_scheduled') or date)[:10]
         city, country = _city(code, leg, side)
         entry = table.setdefault(code, {'airport': code, 'city': city, 'country': country, 'times': 0, 'first_date': date})
         entry['times'] += 1
@@ -166,7 +169,11 @@ def places(legs, homes=(), timing=None, ground=(), before=None, after=None, visi
             mark(stayed, code, leg, 'destination', leg['departure_date'])
             continue
         # Unknown timing counts as a connection, so the visited list never claims more than the record shows.
-        mark(passed if connection(leg, nxt) else stayed, code, leg, 'destination', leg['departure_date'])
+        on_way = connection(leg, nxt)
+        mark(passed if on_way else stayed, code, leg, 'destination', leg['departure_date'])
+        hours = None if on_way or nxt['destination'] == leg['origin'] else _hours_between(full(leg), full(nxt))
+        if hours is not None and hours < LONG_STOP_HOURS:
+            long_stops[code] = round(hours)
 
     for code in set(airport_only) - homes:
         entry = stayed.pop(code, None)
@@ -222,5 +229,8 @@ def places(legs, homes=(), timing=None, ground=(), before=None, after=None, visi
     return {'cities': city_list, 'countries': country_list, 'transit_airports': transit,
             'transit_only_countries': [{'country': c, 'name': country_name(c)} for c in transit_only],
             'stay_hours': STAY_HOURS,
+            'long_stops': [{'airport': c, 'city': stayed[c]['city'], 'country': stayed[c]['country'], 'hours': h} for c, h in sorted(long_stops.items())
+                           if c in stayed and stayed[c]['times'] == 1 and not countries.get(stayed[c]['country'], {}).get('home')
+                           and stayed[c]['city'] not in {s.get('city') for s, _ in stops if isinstance(s, dict)}],
             'counts': {'visited_city_count': len(city_list), 'visited_country_count': len(country_list),
                        'transit_only_country_count': len(transit_only)}}

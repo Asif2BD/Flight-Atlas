@@ -19,7 +19,7 @@ class RendererTests(unittest.TestCase):
             self.assertIn('airport countries (incl. transit)',render(old,theme)[0])
             self.assertIn('2/2 legs known',document)
             self.assertIn('Monthly scheduled hours',document)
-            self.assertIn('flown: 1 legs',document)
+            self.assertIn('Flown: 1 leg',document)
             self.assertIn('The longer journeys',document)
             self.assertIn('Geographic coverage: 1/2',document)
             self.assertNotIn('<script',document)

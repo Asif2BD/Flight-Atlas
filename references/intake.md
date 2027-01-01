@@ -2,6 +2,8 @@
 
 Flight Atlas by M Asif Rahman · [AR.bd](https://AR.bd)
 
+**A request that already names its result** (a flight passport, every country, a globe, one trip, years side by side, the PDF, a spreadsheet) does not get these questions. Follow "One prompt, one result" in SKILL.md: connect or paste flights, nothing else, then draw.
+
 The first message decides whether the report is built from email or from what the person tells you. Never stall waiting for a connection, and never ask more than one round of setup questions.
 
 ## 1. Check for email first

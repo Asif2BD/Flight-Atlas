@@ -3,6 +3,7 @@
 
   python3 clarify.py summary.json            # the message to send
   python3 clarify.py summary.json --json     # the same questions as data
+  python3 clarify.py summary.json --config card.json   # asks nothing about places they keep private
 
 Each question names the exact flight it is about and offers the same simple answers:
 send the ticket, boarding pass or a screenshot; say it was another way (train, car, bus, ferry);
@@ -86,8 +87,8 @@ def word(question, with_year=False):
 
 
 OPTIONS = {
-    'trip': 'For each, reply **flew** (send the e-ticket, boarding pass or a screenshot, or just tell me the flight and date), '
-            '**another way** (train, car, bus, ferry), **outside the dates** (before or after this report), or **not sure** (I\'ll keep it marked as a gap).',
+    'trip': 'For trips, reply **flew** (send the e-ticket, boarding pass or a screenshot, or just tell me the flight and date), '
+            '**another way** (train, car, bus, ferry), **outside the dates** (earlier or later than the period here), or **not sure** (I\'ll keep it marked as a gap).',
 }
 
 
@@ -105,14 +106,13 @@ def message(summary, limit=MAX_QUESTIONS):
         lines.append(f'{i}. {text}')
         if kind and kind not in kinds:
             kinds.append(kind)
-    head = (f'A few things would make your flight record complete. '
-            f'I won\'t add any flight you haven\'t confirmed or sent a document for.')
+    head = 'One thing would complete your flight record:' if len(lines) == 1 else 'A few things would complete your flight record:'
     body = '\n'.join(lines)
     extra = len(questions) - limit
     tail = [OPTIONS[k] for k in kinds]
     if extra > 0:
         tail.append(f'There {"are" if extra != 1 else "is"} {extra} more open item{"s" if extra != 1 else ""} after these; I\'ll ask once these are settled.')
-    tail.append('You can answer in any order, just numbers and a word or two is fine, and documents can be PDFs, photos or screenshots.')
+    tail.append('A word or two is enough. I won\'t add any flight you haven\'t confirmed or sent a document for.')
     return head + '\n\n' + body + '\n\n' + '\n\n'.join(tail)
 
 
@@ -121,15 +121,27 @@ def main():
     parser.add_argument('summary', type=Path)
     parser.add_argument('--json', action='store_true', help='print the questions as data')
     parser.add_argument('--limit', type=int, default=MAX_QUESTIONS)
+    parser.add_argument('--config', type=Path, help='passport_card.py settings; questions about places in leave_out and play_down are not asked')
     args = parser.parse_args()
     try:
         summary = json.loads(args.summary.read_text(encoding='utf-8'))
+        config = json.loads(args.config.read_text(encoding='utf-8')) if args.config else None
     except (OSError, json.JSONDecodeError) as error:
-        sys.exit(f'Could not read summary: {error}')
+        sys.exit(f'Could not read summary or config: {error}')
+    held = 0
+    if config:
+        from passport_card import CardError, load_config
+        from privacy import questions
+        try:
+            summary['clarifications'], held = questions(summary, load_config(config, args.config.parent))
+        except CardError as error:
+            sys.exit(f'Settings problem: {error}')
     if args.json:
         print(json.dumps(summary.get('clarifications', []), indent=2, ensure_ascii=False))
         return
-    print(message(summary, args.limit) or 'No open questions: every trip is closed, explained or has its return booked, and every flight has a time.')
+    if held:
+        print(f'{held} more {"questions are" if held != 1 else "question is"} about a place they keep private and not asked here.', file=sys.stderr)
+    print(message(summary, args.limit) or ('No other open questions.' if held else '') or 'No open questions: every trip is closed, explained or has its return booked, and every flight has a time.')
 
 
 if __name__ == '__main__':

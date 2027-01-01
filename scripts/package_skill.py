@@ -57,7 +57,10 @@ def write_zip(path, files):
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as archive:
         for rel in files:
-            archive.write(ROOT / rel, f'{NAME}/{rel.as_posix()}')
+            # A fixed date keeps the zip the same until a file changes.
+            entry = zipfile.ZipInfo(f'{NAME}/{rel.as_posix()}', (2026, 1, 1, 0, 0, 0))
+            entry.compress_type, entry.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+            archive.writestr(entry, (ROOT / rel).read_bytes())
     return path
 
 

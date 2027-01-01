@@ -7,6 +7,9 @@ from places import places as find_places
 
 INCLUDED = {'reconstructed': {'flown','user_confirmed','strongly_supported','itinerary_only'}, 'confirmed': {'flown','user_confirmed'}}
 STATUSES = INCLUDED['reconstructed'] | {'planned','cancelled','missed','superseded','other_traveler','unresolved'}
+# The analyzer's own notes. privacy.py keeps only these, word for word; a note typed by hand can name any place.
+NO_WAY_THERE = 'The next flight left from another airport, and nothing in the record shows the way there. Not added to totals.'
+NO_DURATION = 'Recorded flight has no reconciled scheduled duration; no hours assigned.'
 DISPLAY = 'id departure_date origin destination airline operating_flight status origin_lat origin_lon destination_lat destination_lon origin_country destination_country'.split()
 
 def date(value):
@@ -158,7 +161,7 @@ def analyze(data):
                 warnings.append(f'{ident}: duplicate candidate excluded; review schedule versions before finalizing')
             else: seen[key]=ident
         if reason:
-            excluded.append({k:leg.get(k) for k in ('id','departure_date','origin','destination','status')} | {'reason':reason}); continue
+            excluded.append({k:leg.get(k) for k in ('id','departure_date','origin','destination','status','airline','operating_flight')} | {'reason':reason}); continue
         clean={k:leg.get(k) for k in DISPLAY}
         clean['airline']=clean.get('airline') or 'Unknown airline'
         minutes,basis=duration(leg,warnings)
@@ -167,6 +170,9 @@ def analyze(data):
         for prefix in ('origin','destination'):
             if coordinates(leg,prefix) is None:
                 clean[prefix+'_lat']=clean[prefix+'_lon']=None
+        # Local clock times, for the flight list and the report's table.
+        for side in ('departure','arrival'):
+            clean[side+'_local']=str(leg.get(side+'_local') or leg.get(side+'_scheduled') or '')[:16] or None
         clean['_sort']=leg.get('departure_scheduled') or leg['departure_date']
         clean['estimated_distance_km']=distance(clean)
         selected.append(clean)
@@ -215,7 +221,7 @@ def analyze(data):
         if g and g.get('from')==a['destination'] and g.get('to')==b['origin']:
             closed_ground.append({k:g.get(k) for k in ('id','after_id','before_id','from','to','status','mode','note','via') if k in g}); continue
         if (a['id'],b['id']) in explained: continue  # the ledger already says what happened here
-        gaps.append({'kind':'unresolved_transfer','after_id':a['id'],'before_id':b['id'],'from':a['destination'],'to':b['origin'],'note':'Unexplained airport change; investigate flight, ground transfer or ordering. Not added to totals.'})
+        gaps.append({'kind':'unresolved_transfer','after_id':a['id'],'before_id':b['id'],'from':a['destination'],'to':b['origin'],'note':NO_WAY_THERE})
     homes,home_inferred=homes_for(data['report'],selected)
     trip_list=build_trips(selected,homes,[(g['after_id'],g['before_id']) for g in closed_ground])
     # Only this traveler's own bookings can stand in for a missing return.
@@ -227,18 +233,39 @@ def analyze(data):
     after=next((l for l in outside if str(l.get('departure_date'))[:10]>str(end)),None)
     visits,airport_only=place_corrections(data,homes,{l[s] for l in selected for s in ('origin','destination')},start,end,asof,warnings)
     visited=find_places(selected,homes,byid,closed_ground,before,after,visits,airport_only)
+    def part_places(rows,before=None,after=None,extra=()):
+        # The same rules as the whole report, for one year or one trip.
+        ids={l['id'] for l in rows}
+        return find_places(rows,homes,byid,[g for g in closed_ground if g['after_id'] in ids and g['before_id'] in ids],before,after,extra,airport_only)
+    for t in trip_list:
+        rows=[l for l in selected if l['id'] in set(t['leg_ids'])]
+        stays=part_places(rows,extra=[v for v in visits if t['start_date']<=str(v.get('date') or '')[:10]<=t['end_date']])
+        t['stays']=[{k:c[k] for k in ('city','country','airports')} for c in stays['cities'] if not c['home']]
+        # Countries too, since a checked visit can name a country without a city.
+        away={c['country'] for c in t['stays']}
+        t['countries']=[c['country'] for c in stays['countries'] if c['country'] in away or not c['cities']]
     for l in selected:
         l.pop('_sort')
-        if l['scheduled_minutes'] is None: gaps.append({'kind':'unknown_duration','after_id':l['id'],'note':'Recorded flight has no reconciled scheduled duration; no hours assigned.'})
+        if l['scheduled_minutes'] is None: gaps.append({'kind':'unknown_duration','after_id':l['id'],'note':NO_DURATION})
     monthly=[]; cursor=start.replace(day=1)
     while cursor<=min(end,asof):
         key=cursor.strftime('%Y-%m'); rows=[l for l in selected if l['departure_date'].startswith(key)]
         monthly.append({'month':key,'flights':len(rows),'minutes':sum(l['scheduled_minutes'] or 0 for l in rows),'unknown_duration_count':sum(l['scheduled_minutes'] is None for l in rows)})
         cursor=(cursor.replace(day=28)+dt.timedelta(days=4)).replace(day=1)
-    annual=[]
+    annual=[]; landed_later=[]
     for year in range(start.year,end.year+1):
-        rows=[l for l in selected if l['departure_date'].startswith(str(year))]
-        annual.append({'year':year,'flights':len(rows),'minutes':sum(l['scheduled_minutes'] or 0 for l in rows),'unknown_duration_count':sum(l['scheduled_minutes'] is None for l in rows)})
+        rows=[l for l in selected if l['departure_date'].startswith(str(year))]; ids={l['id'] for l in rows}
+        # A train over New Year joins flights of two years: its stops count in the year of their own date.
+        on_way=[{**v,'date':day} for g in closed_ground if not {g['after_id'],g['before_id']}<=ids for v in g.get('via') or [] if isinstance(v,dict) and v.get('city')
+                for day in [str(v.get('date') or byid[g['after_id']].get('departure_date') or '')[:10]] if day[:4]==str(year)]
+        stays=part_places(rows,before=next((l for l in reversed(selected) if l['departure_date']<str(year)),before),after=next((l for l in selected if l['departure_date'][:4]>str(year)),after),
+                          extra=on_way+[v for v in visits if str(v.get('date') or '')[:4]==str(year)])
+        # A flight over New Year belongs to the year it left, but the visit to the year it landed.
+        here=landed_later+[c['country'] for c in stays['countries'] if year==end.year or (c['first_date'] or '')[:4]<=str(year)]
+        landed_later=[c['country'] for c in stays['countries'] if c['country'] not in here]
+        annual.append({'year':year,'flights':len(rows),'minutes':sum(l['scheduled_minutes'] or 0 for l in rows),'unknown_duration_count':sum(l['scheduled_minutes'] is None for l in rows),
+                       'distance_km':round(sum(l['estimated_distance_km'] or 0 for l in rows)),'unmapped_flight_count':sum(l['estimated_distance_km'] is None for l in rows),
+                       'airports':sorted({l[s] for l in rows for s in ('origin','destination')}),'countries':list(dict.fromkeys(here))})
     carriers=collections.defaultdict(lambda: {'flights':0,'minutes':0})
     routes=collections.Counter()
     for l in selected:
@@ -258,6 +285,6 @@ def main():
     except json.JSONDecodeError as e: sys.exit(f'Ledger {a.input} is not valid JSON (line {e.lineno}, column {e.colno}): {e.msg}')
     try: result=analyze(data)
     except (ValueError,TypeError,KeyError,AttributeError) as e: sys.exit(f'Ledger problem: {e}')
-    Path(a.out).write_text(json.dumps(result,indent=2,ensure_ascii=False)+'\n')
+    Path(a.out).write_text(json.dumps(result,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
     print(json.dumps({'metrics':result['metrics'],'warnings':result['warnings']},indent=2))
 if __name__=='__main__':main()

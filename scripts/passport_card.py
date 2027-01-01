@@ -202,51 +202,171 @@ def image_type(path):
     raise CardError('portrait must be a PNG, JPEG or WebP picture')
 
 
-def match_places(group, legs, places, setting, homes=()):
+def places_mentioned(summary):
+    """Every airport and city a summary names anywhere, not only on counted flights.
+
+    Returns ({airport code: (city, country)}, {(city, country)}). Cancelled, planned and duplicate bookings,
+    gaps, trains and plane changes are in it too, since reports and questions print those as well.
+    """
+    air, towns, places = {}, set(), summary.get('places') or {}
+
+    def airport(code, city=None, country=None):
+        if code:
+            ref = lookup(code) or {}
+            old = air.get(code, ('', ''))
+            air[code] = (ref.get('city') or city or old[0], country or old[1] or ref.get('country') or '')
+    for leg in summary.get('included_legs') or []:
+        for side in ('origin', 'destination'):
+            airport(leg.get(side), country=leg.get(side + '_country'))
+    for code in list(summary.get('home_airports') or []) + list(summary['report'].get('home_airports') or []):
+        airport(code)
+    for row in summary.get('exclusions') or []:
+        airport(row.get('origin')), airport(row.get('destination'))
+    for row in (summary.get('gaps') or []) + (summary.get('ground_segments') or []):
+        for end in (row.get('from'), row.get('to')):  # an airport code, or a place typed by hand
+            if end and (end in air or lookup(end)):
+                airport(end)
+            elif end:
+                towns.add((str(end), ''))
+        towns |= {(str(v['city']), str(v.get('country') or '').upper()) for v in row.get('via') or [] if isinstance(v, dict) and v.get('city')}
+    for row in places.get('transit_airports', []) + places.get('long_stops', []):
+        airport(row['airport'], row.get('city'), row.get('country'))
+    towns |= {('', c) for trip in summary.get('trips') or [] for c in trip.get('countries') or []}
+    for row in places.get('cities', []) + [stay for trip in summary.get('trips') or [] for stay in trip.get('stays') or []]:
+        towns.add((row['city'], row['country']))
+        for code in row.get('airports') or []:
+            airport(code, row['city'], row['country'])
+    return air, towns | {v for v in air.values() if v[0]}
+
+
+def match_places(group, summary, setting, homes=()):
     """Turn a leave_out / play_down group into ISO codes, city keys and airport codes.
 
-    A name that matches nothing stops the run: a typo in a privacy setting must never pass silently.
+    Hiding a country hides its cities and airports, and hiding a city its airports. Hiding an airport by its code
+    hides the city as well, unless the person also flew to another airport there that stays. A name that matches
+    nothing stops the run: a typo in a privacy setting must never pass silently.
     """
-    air = {}
-    for leg in legs:
-        for side in ('origin', 'destination'):
-            ref = lookup(leg[side]) or {}
-            air[leg[side]] = (ref.get('city') or '', leg.get(side + '_country') or ref.get('country') or '')
+    air, towns = places_mentioned(summary)
     for home in homes:  # a home airport is printed even when no flight used it, so it is matched too
         ref = lookup(home) or {}
         air.setdefault(home, (ref.get('city') or '', ref.get('country') or ''))
+    places = summary.get('places') or {}
     listed = places.get('countries', []) + places.get('transit_only_countries', [])
     names = {c['name'].casefold(): c['country'] for c in listed}
-    known = {c['country'] for c in listed} | {country for _, country in air.values()}
+    known = ({c['country'] for c in listed} | {country for _, country in air.values()} | {country for _, country in towns}) - {''}
     names.update({country_name(c).casefold(): c for c in known})
     countries, cities, airports, missed = set(), set(), set(), []
     for value in group.get('countries', []):
         code = str(value).strip().upper()
         code = code if code in known else names.get(str(value).strip().casefold())
-        if code:
-            countries.add(code)
-            airports |= {a for a, (_, country) in air.items() if country == code}
-            cities |= {(c['city'], c['country']) for c in places.get('cities', []) if c['country'] == code}
-        else:
-            missed.append(f'country {value}')
+        countries.add(code) if code else missed.append(f'country {value}')
     for value in group.get('cities', []):
         want = str(value).strip().casefold()
-        hit = {(c['city'], c['country']) for c in places.get('cities', []) if c['city'].casefold() == want}
-        fields = {a for a, (city, _) in air.items() if city.casefold() == want}
-        fields |= {a for c in places.get('cities', []) if c['city'].casefold() == want for a in c.get('airports', [])}
-        if not hit and not fields:
-            missed.append(f'city {value}')
+        hit = {t for t in towns if t[0].casefold() == want}
         cities |= hit
-        airports |= fields
+        if not hit:
+            missed.append(f'city {value}')
     for value in group.get('airports', []):
         code = str(value).strip().upper()
-        if code in air:
-            airports.add(code)
-        else:
-            missed.append(f'airport {value}')
+        airports.add(code) if code in air else missed.append(f'airport {value}')
     if missed:
         raise CardError(f'{setting}: nothing in this report matches {", ".join(missed)}. Check the spelling, so a place you meant to keep private is not shown.')
+    flown = {leg[side] for leg in summary.get('included_legs') or [] for side in ('origin', 'destination')} | set(homes)
+    for code in sorted(airports):
+        city = air[code]
+        if city[0] and not any(air[a] == city for a in flown - airports):
+            cities.add(city)
+    # Luxembourg, Djibouti: city and country share the name, so hiding one hides both.
+    countries |= {country for city, country in cities if country and country_name(country).casefold() == city.casefold()}
+    cities |= {t for t in towns if t[0] and (t[1] in countries or t[0].casefold() in {c.casefold() for c, _ in cities})}
+    airports |= {a for a, t in air.items() if t in cities or t[1] in countries}
     return countries, cities, airports
+
+
+NATIONAL = {'AE': 'emirat', 'AR': 'argentin', 'AZ': 'azerbaij|azal', 'BD': 'bangla', 'BE': 'belg|brussels', 'BR': 'brasil', 'CH': 'swiss', 'CN': 'chinese', 'CY': 'cypr', 'CZ': 'czech', 'DE': 'german', 'DK': 'danish',
+            'ES': 'spanish|iberia', 'FI': 'finn', 'FR': 'french', 'GB': 'british|english|scottish', 'GR': 'greek|hellenic', 'IE': 'irish', 'IT': 'ital', 'KR': 'korea', 'LA': 'lao', 'LK': 'srilank', 'LU': 'luxair', 'MA': 'maroc',
+            'NL': 'dutch', 'NO': 'norweg', 'NZ': 'zealand', 'PE': 'peruv', 'PH': 'philippin|filipin', 'PL': 'polish', 'PT': 'portug', 'RU': 'russia|rossiya', 'SA': 'saudi', 'SE': 'swed', 'TH': 'thai', 'TN': 'tunis', 'TR': 'turk',
+            'US': 'american', 'VN': 'vietnam'}
+
+
+def plain_name(value):
+    """Lower case without accents: Aeroméxico and AEROMEXICO are the same airline."""
+    return ''.join(c for c in unicodedata.normalize('NFKD', str(value)) if not unicodedata.combining(c)).casefold()
+
+
+def airline_id(name):
+    """One key for the ways an airline is written: FlyNamibia, fly namibia, FLYNAMIBIA Airways."""
+    words = re.findall(r'[^\W_]+', plain_name(name))
+    return ''.join(w for w in words if w not in ('airlines', 'airline', 'airways', 'air', 'lines')) or ''.join(words)
+
+
+def airline_code(flight):
+    """AV from AV 123. ZZ is no airline's code: the made-up examples use it for all of theirs."""
+    found = re.match(r'\s*([A-Z][A-Z0-9]|[0-9][A-Z])\s*\d', str(flight or '').upper())
+    return found.group(1) if found and found.group(1) != 'ZZ' else None
+
+
+def private_airline(summary, countries, cities, airports):
+    """A test for airlines that would give a private place away.
+
+    An airline can do that without naming it (Avianca and Bogota), so the rule goes by the flights: whoever flew to
+    or from the place, on a counted flight or not, is private on every flight, under any spelling and by its code too.
+    An airline that never did is private when its name holds the place, as in FlyNamibia or Aeromexico.
+    """
+    ids, codes = set(), set()
+    for leg in (summary.get('included_legs') or []) + (summary.get('exclusions') or []):
+        if leg.get('origin') in airports or leg.get('destination') in airports:
+            ids.add(airline_id(leg.get('airline') or ''))
+            codes.add(airline_code(leg.get('operating_flight')))
+    ids -= {'', airline_id('Unknown airline')}
+    codes -= {None}
+    from airports import table
+    stems = {plain_name(c) for c, _ in cities} | {plain_name(r['city']) for r in table().values() if r['country'] in countries and len(r['city']) > 3}
+    for c in countries | {country for _, country in cities if country}:  # Aeromexico points to Mexico City too
+        name = plain_name(country_name(c))
+        stems |= {name, *([name[:-1]] if len(name) > 5 else []), *filter(None, NATIONAL.get(c, '').split('|'))}
+    stems = {w for w in stems if len(w) > 2}
+    # Long names count anywhere inside (FlyNamibia); short ones only where a word starts, or "Oman" would hide "Romania".
+    anywhere = '|'.join(re.escape(w) for w in stems if len(w) > 4)
+    starting = '|'.join(re.escape(w) for w in stems if len(w) <= 4)
+    parts = [anywhere, rf'(?<![^\W_])(?:{starting})' if starting else '']
+    named = re.compile('|'.join(filter(None, parts))) if stems else re.compile(r'(?!)')
+
+    def private(name, flight=None):
+        text = plain_name(name or '')
+        return airline_id(text) in ids or airline_code(flight) in codes or bool(named.search(text) or named.search(text.replace(' ', '')))
+    return private
+
+
+ALSO = {'AE': ('UAE', 'Emirates'), 'CZ': ('Czechia', 'Czech Republic'), 'GB': ('UK', 'Britain', 'England', 'Scotland', 'Wales', 'Northern Ireland'), 'KR': ('Korea',), 'NL': ('Holland',), 'TR': ('Turkey', 'Türkiye'), 'US': ('USA', 'U.S.', 'America')}
+
+
+def private_words(countries, cities, airports):
+    """A pattern that finds any of these places in free text: names in any case, airport codes in capitals.
+
+    For a country it knows every airport and city there, since a note can name one that no flight touched.
+    """
+    from airports import table
+    inside = [r for r in table().values() if r['country'] in countries]
+    names = {c for c, _ in cities} | {country_name(c) for c in countries} | {n for c in countries for n in ALSO.get(c, ())}
+    bounded = lambda words: '|'.join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+    # Towns in any case as well, but for very short ones: Man and Van are towns somewhere, and words everywhere.
+    names |= {r['city'] for r in inside if len(r['city']) > 3}
+    short = {name for r in inside if len(r['city']) == 3 for name in (r['city'], r['city'].upper())}
+    parts = [f'(?i:{bounded(names)})' if names else '', bounded(airports | {r['iata'] for r in inside} | short)]
+    return re.compile(rf'(?<![^\W_])(?:{"|".join(filter(None, parts))})(?![^\W_])') if any(parts) else re.compile(r'(?!)')
+
+
+def told_place(text, countries, cities, airports):
+    """The private place that a typed title, subtitle or note names, or None."""
+    for line in text if isinstance(text, (list, tuple)) else [text]:
+        line = str(line or '')
+        for found in private_words(countries, cities, airports).finditer(line):
+            word = found.group()
+            # In a line of capitals, AND or AIR is a word, unless that airport is in this report.
+            if not (line.upper() == line and len(word) == 3 and word not in airports and lookup(word) and word.casefold() not in {c.casefold() for c, _ in cities}):
+                return word
+    return None
 
 
 # ---------------------------------------------------------------- numbers
@@ -281,8 +401,12 @@ def facts(summary, config):
         raise CardError('there are no flights in this period, so there is no card to draw')
     report, metrics, places = summary['report'], summary['metrics'], summary.get('places') or {}
     homes = [str(h).strip().upper() for h in (config['homes'] if config.get('homes') is not None else summary.get('home_airports') or [])]
-    out_c, out_t, out_a = match_places(config['leave_out'], legs, places, 'leave_out', homes)
-    low_c, low_t, low_a = match_places(config['play_down'], legs, places, 'play_down', homes)
+    out_c, out_t, out_a = match_places(config['leave_out'], summary, 'leave_out', homes)
+    low_c, low_t, low_a = match_places(config['play_down'], summary, 'play_down', homes)
+    for key in ('title', 'subtitle'):
+        told = told_place(config.get(key), out_c | low_c, out_t | low_t, out_a | low_a)
+        if told:
+            raise CardError(f'the {key} names {told}, which should stay private: change the {key}')
     airports, seen = {}, []
     for leg in legs:
         p = coordinates(leg)
@@ -309,7 +433,7 @@ def facts(summary, config):
     quiet = out_a | low_a
     unproven = sum(leg.get('status') == 'itinerary_only' for leg in legs)
     asof, end = str(report['as_of'])[:10], str(report['end_date'])[:10]
-    return {
+    found = {
         'start': str(report['start_date'])[:10], 'end': min(end, asof) if asof >= str(report['start_date'])[:10] else end, 'full_end': end,
         'as_of': asof, 'flights': len(legs), 'minutes': metrics.get('scheduled_minutes') or 0, 'timed': metrics.get('known_duration_count', 0),
         'km': metrics.get('estimated_distance_km') or 0, 'mapped': metrics.get('mapped_flight_count', 0), 'unproven': unproven,
@@ -318,8 +442,14 @@ def facts(summary, config):
         'unknown_airline': sum(leg.get('airline') in (None, '', 'Unknown airline') for leg in legs),
         'left_out': {'countries': sorted(out_c), 'cities': sorted({c for c, _ in out_t}), 'airports': sorted(out_a)},
         'played_down': {'countries': sorted(low_c), 'cities': sorted({c for c, _ in low_t}), 'airports': sorted(low_a)},
-        'open_trips': metrics.get('open_trip_count', 0),
+        'private_words': private_words(out_c | low_c, out_t | low_t, quiet),
+        'private_airline': private_airline(summary, out_c | low_c, out_t | low_t, quiet),
+        'open_trips': metrics.get('open_trip_count', 0), 'long_stops': [s for s in places.get('long_stops', []) if s['airport'] not in out_a],
     }
+    hide = found['private_airline']
+    named = {airline_key(leg['airline']) for leg in legs if leg.get('airline') and hide(leg['airline'], leg.get('operating_flight'))}
+    found['shown_airlines'] = [a for a in found['airlines'] if airline_key(a) not in named] + ([f'{len(named)} private'] if named else [])
+    return found
 
 
 def flight_time(minutes):
@@ -354,7 +484,7 @@ def details(f, config):
         lines.append(f'Changed planes only ({len(f["transit"])}): ' + ', '.join(c['name'] for c in f['transit']))
     lines += [f'Cities ({len(f["cities"])}): ' + ', '.join(c['city'] for c in f['cities']),
               f'Airports ({len(f["airports"])}): ' + ', '.join(sorted(f['airports'])),
-              f'Airlines ({len(f["airlines"])}): ' + ', '.join(f['airlines'])
+              f'Airlines ({len(f["airlines"])}): ' + ', '.join(f['shown_airlines'])
               + (f' (airline unknown on {f["unknown_airline"]} flights)' if f['unknown_airline'] else '')]
     named = lambda group: [country_name(c) for c in group['countries']] + group['cities'] + group['airports']
     out, low = named(f['left_out']), named(f['played_down'])
@@ -366,14 +496,20 @@ def details(f, config):
             lines.append('Still shown: the flag of ' + ', '.join(country_name(c) for c in kept) + '. Leave out the country as well to remove it.')
     if low:
         lines.append('Counted but not named on the card: ' + ', '.join(low))
+    for stop in f['long_stops']:
+        lines.append(f'Counted for a long stop only: {stop["city"]}, {stop["hours"]} hours between flights. Ask if they left the airport, without quoting the hours; if not, add {stop["airport"]} to airport_only.')
     if f['open_trips']:
-        lines.append(f'Open trips: {f["open_trips"]}. Run clarify.py and ask before sharing the card as a complete year.')
+        lines.append(f'Open trips: {f["open_trips"]}. The picture does not show this, so say it beside the picture and ask the questions from clarify.py.')
     return '\n'.join(lines)
 
 
 # ---------------------------------------------------------------- drawing
 
-def card_outline():
+def card_outline(fold=True):
+    """The page's edge: a passport open at its fold, or one flat page."""
+    if not fold:
+        return (f'M{CX0 + 58} {CT}H{CX1 - 58}Q{CX1} {CT} {CX1} {CT + 58}V{CB - 58}Q{CX1} {CB} {CX1 - 58} {CB}H{CX0 + 58}'
+                f'Q{CX0} {CB} {CX0} {CB - 58}V{CT + 58}Q{CX0} {CT} {CX0 + 58} {CT}Z')
     left = (f'C{{x}} {FOLD + 300} {{b}} {FOLD + 250} {{b}} {FOLD + 150}C{{b}} {FOLD + 70} {{a}} {FOLD + 62} {{a}} {FOLD}'
             f'C{{a}} {FOLD - 62} {{c}} {FOLD - 70} {{c}} {FOLD - 150}C{{c}} {FOLD - 240} {{x}} {CT + 330} {{x}} {CT + 220}')
     right = (f'C{{x}} {CT + 330} {{c}} {FOLD - 240} {{c}} {FOLD - 150}C{{c}} {FOLD - 70} {{a}} {FOLD - 62} {{a}} {FOLD}'
@@ -582,6 +718,12 @@ def moon_line(laps, share, t):
             f'<circle cx="{mx + 9}" cy="{y + 3}" r="4.5"/><circle cx="{mx - 4}" cy="{y + 12}" r="3.5"/><circle cx="{mx + 7}" cy="{y - 13}" r="2.6"/></g>')
 
 
+def dot_size(points, usual, smallest=3.2):
+    """Dot radius for these places: smaller when many sit close together, so dots do not bury a small country."""
+    near = sorted(min((math.hypot(x - a, y - b) for j, (a, b) in enumerate(points) if j != i), default=999) for i, (x, y) in enumerate(points))
+    return max(smallest, min(usual, near[len(near) // 3] / 2)) if near else usual
+
+
 def machine_lines(f, config):
     """The two code lines at the foot of a passport page: playful, and never a real document number."""
     size = 44
@@ -598,6 +740,52 @@ def machine_lines(f, config):
     day = dt.date.fromisoformat(str(config.get('issued') or f['as_of'])[:10])
     head2 = f'ISSUED{day.day:02d}{MONTHS[day.month - 1]}{day.year % 100:02d}' + ''.join('<<' + h for h in f['homes'])
     return head1 + '<' * (size - len(head1) - len(tail1)) + tail1, head2 + '<' * (size - len(head2) - len(tail2)) + tail2
+
+
+HATCH = ''.join(f'<circle cx="590" cy="90" r="{215 + i * 5.3:.1f}"/>' for i in range(150))
+
+
+def code_lines(f, config, t):
+    line1, line2 = machine_lines(f, config)
+    return (f'''<g font-family="Mz,monospace" font-size="33.9" font-weight="600" fill="{t['ink']}" xml:space="preserve"><text x="{LX}" y="1824" textLength="{RX - LX}">{esc(line1)}</text>'''
+            f'<text x="{LX}" y="1870" textLength="{RX - LX}">{esc(line2)}</text></g>')
+
+
+def frame(body, label, small, t, config, codes, defs='', fold=True):
+    """The passport page every card is printed on: paper, pattern, fonts and the credit. `body` is drawn on it."""
+    rng = random.Random(3)
+    waves = ''.join(f'<path d="M20 {y}q32 {-9 if i % 2 else 9} 64 0{"t64 0" * 16}"/>' for i, y in enumerate(range(CT + 6, FOLD - 6, 13)))
+    texture = []
+    words_ = codes or ['FLIGHT', 'PASSPORT']
+    for i in range(60):
+        row = []
+        while len(row) < 60:
+            batch = words_[:]
+            rng.shuffle(batch)
+            row += batch
+        texture.append(f'<text x="{-300 + (i % 3) * 17}" y="{i * 23}">{esc(" ".join(row[:60]))}</text>')
+    face = lambda family, name, weight_: (f'@font-face{{font-family:{family};font-weight:{weight_};src:url(data:font/woff2;base64,{_b64(KIT / name)})}}')
+    css = ''.join(face('B', f'barlow-semi-condensed-latin-{w}-normal.woff2', w) for w in (400, 600, 700)) + face('Mz', 'ibm-plex-mono-latin-600-normal.woff2', 600)
+    if config.get('subtitle_font'):
+        css += f'@font-face{{font-family:Sub;src:url(data:font/{Path(config["subtitle_font"]).suffix.lstrip(".").lower() or "ttf"};base64,{_b64(config["subtitle_font"])})}}'
+    stops = lambda colors, at: ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in zip(at, colors))
+    middle = (FOLD - CT) / (CB - CT)
+    outline = card_outline(fold)
+    line = f'''<path d="M{CX0} {FOLD}H{CX1}" stroke="{t['fold']}" stroke-width="1.6" opacity=".8"/>''' if fold else ''
+    shades = ((t['paper'][:2] + t['paper'][2:4] + (t['paper'][1], t['paper'][4]), (0, .33, f'{middle - .0001:.4f}', f'{middle + .0001:.4f}', .51, 1)) if fold
+              else ((t['paper'][0], t['paper'][1], t['paper'][4]), (0, .45, 1)))
+    lower = FOLD + 2 if fold else CT
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="card-title" font-family="B,Sub,Arial,sans-serif"><title id="card-title">{esc(label)}</title><style>{css}</style><defs>
+<linearGradient id="back" x1="0" y1="0" x2="0" y2="1">{stops(t['back'], (0, .5, 1))}</linearGradient>
+<linearGradient id="paper" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="{CT}" y2="{CB}">{stops(*shades)}</linearGradient>
+<radialGradient id="map" gradientUnits="userSpaceOnUse" cx="130" cy="380" r="980">{stops(t['map'], (0, .17, .3, .52, .72, .92, 1))}</radialGradient>
+<radialGradient id="earth" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#8FB4EE"/><stop offset="1" stop-color="#2546A8"/></radialGradient>
+{defs}<clipPath id="card"><path d="{outline}"/></clipPath><clipPath id="lower"><rect x="0" y="{lower}" width="{W}" height="{CB - lower}"/></clipPath><clipPath id="face"><circle cx="{RX - 52}" cy="1056" r="52"/></clipPath>
+<filter id="shadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="22" flood-color="#000" flood-opacity=".42"/></filter></defs>
+<rect width="{W}" height="{H}" fill="url(#back)"/><g transform="translate(0 {-LIFT})"><path d="{outline}" fill="url(#paper)" filter="url(#shadow)"/>
+<g clip-path="url(#card)"><g fill="none" stroke="{t['wave']}" stroke-width="1.3" opacity=".26">{waves}</g><g class="pattern" clip-path="url(#lower)"><g transform="translate(-60 {FOLD + 130}) rotate(-33)" font-size="17" font-weight="600" fill="{t['texture']}" opacity=".14" letter-spacing="1.5">{''.join(texture)}</g></g>{line}</g>
+{body}</g>
+<g text-anchor="middle" fill="{t['credit']}" font-weight="400"><text x="{W / 2:g}" y="1850" font-size="{fit(small, 20, W - 90, 400, 0, 13)[1]}">{esc(small)}</text><text x="{W / 2:g}" y="1882" font-size="22" font-weight="600">{esc(CREDIT)}</text></g></svg>'''
 
 
 def draw(summary, config=None, theme='atlas'):
@@ -658,53 +846,25 @@ def draw(summary, config=None, theme='atlas'):
         corner = (f'<g fill="none" stroke="{t["label"]}" opacity=".8"><circle cx="{RX - 52}" cy="1056" r="50" stroke-width="2.6"/><circle cx="{RX - 52}" cy="1056" r="42" '
                   f'stroke-width="1.6" stroke-dasharray="0 6" stroke-linecap="round"/></g><path transform="translate({RX - 52} 1056) rotate(-35) scale(2.6)" d="{PLANE}" fill="{t["label"]}" opacity=".85"/>')
 
-    rng = random.Random(3)
-    waves = ''.join(f'<path d="M20 {y}q32 {-9 if i % 2 else 9} 64 0{"t64 0" * 16}"/>' for i, y in enumerate(range(CT + 6, FOLD - 6, 13)))
-    texture = []
-    words_ = f['codes'] or ['FLIGHT', 'PASSPORT']
-    for i in range(60):
-        row = []
-        while len(row) < 60:
-            batch = words_[:]
-            rng.shuffle(batch)
-            row += batch
-        texture.append(f'<text x="{-300 + (i % 3) * 17}" y="{i * 23}">{esc(" ".join(row[:60]))}</text>')
-    hatch = ''.join(f'<circle cx="590" cy="90" r="{215 + i * 5.3:.1f}"/>' for i in range(150))
     busy = len(f['pairs'])
     weight, dot = (2.5, 6.4) if busy <= 60 and len(f['airports']) <= 45 else (1.9, 5.2) if busy <= 120 else (1.5, 4.4)
     routes = ''.join(route_path(p) for p in f['pairs'].values())
     points = sorted((p for p in f['airports'].values() if p), key=lambda p: -p[1])
+    dot = dot_size([(map_x(lon), map_y(lat)) for lon, lat in points], dot)
     dots = ''.join(f'<circle cx="{map_x(lon):.1f}" cy="{map_y(lat):.1f}" r="{dot}"/>' for lon, lat in points)
-    line1, line2 = machine_lines(f, config)
     small = 'Scheduled flight times, straight-line distances.' + (
         f' {f["unproven"]} of {f["flights"]} flights from bookings only, not confirmed as flown.' if f['unproven'] else '')
-    face = lambda family, name, weight_: (f'@font-face{{font-family:{family};font-weight:{weight_};src:url(data:font/woff2;base64,{_b64(KIT / name)})}}')
-    css = ''.join(face('B', f'barlow-semi-condensed-latin-{w}-normal.woff2', w) for w in (400, 600, 700)) + face('Mz', 'ibm-plex-mono-latin-600-normal.woff2', 600)
-    if config.get('subtitle_font'):
-        css += f'@font-face{{font-family:Sub;src:url(data:font/{Path(config["subtitle_font"]).suffix.lstrip(".").lower() or "ttf"};base64,{_b64(config["subtitle_font"])})}}'
-    stops = lambda colors, at: ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in zip(at, colors))
-    middle = (FOLD - CT) / (CB - CT)
-    outline = card_outline()
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="card-title" font-family="B,Sub,Arial,sans-serif"><title id="card-title">{esc(title.title())}: {f['flights']} flights</title><style>{css}</style><defs>
-<linearGradient id="back" x1="0" y1="0" x2="0" y2="1">{stops(t['back'], (0, .5, 1))}</linearGradient>
-<linearGradient id="paper" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="{CT}" y2="{CB}">{stops(t['paper'][:2] + t['paper'][2:4] + (t['paper'][1], t['paper'][4]), (0, .33, f'{middle - .0001:.4f}', f'{middle + .0001:.4f}', .51, 1))}</linearGradient>
-<radialGradient id="map" gradientUnits="userSpaceOnUse" cx="130" cy="380" r="980">{stops(t['map'], (0, .17, .3, .52, .72, .92, 1))}</radialGradient>
-<radialGradient id="earth" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#8FB4EE"/><stop offset="1" stop-color="#2546A8"/></radialGradient>
-<clipPath id="land"><path d="{land_path()}" clip-rule="evenodd"/></clipPath><clipPath id="card"><path d="{outline}"/></clipPath><clipPath id="lower"><rect x="0" y="{FOLD + 2}" width="{W}" height="{CB - FOLD}"/></clipPath><clipPath id="face"><circle cx="{RX - 52}" cy="1056" r="52"/></clipPath>
-<filter id="shadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="22" flood-color="#000" flood-opacity=".42"/></filter></defs>
-<rect width="{W}" height="{H}" fill="url(#back)"/><g transform="translate(0 {-LIFT})"><path d="{outline}" fill="url(#paper)" filter="url(#shadow)"/>
-<g clip-path="url(#card)"><g fill="none" stroke="{t['wave']}" stroke-width="1.3" opacity=".26">{waves}</g><g clip-path="url(#lower)"><g transform="translate(-60 {FOLD + 130}) rotate(-33)" font-size="17" font-weight="600" fill="{t['texture']}" opacity=".14" letter-spacing="1.5">{''.join(texture)}</g></g><path d="M{CX0} {FOLD}H{CX1}" stroke="{t['fold']}" stroke-width="1.6" opacity=".8"/></g>
-{top_row(f['homes'], t)}
-<g clip-path="url(#land)" opacity=".82" fill="none" stroke="url(#map)" stroke-width="2.15">{hatch}</g>
+    body = f'''{top_row(f['homes'], t)}
+<g clip-path="url(#land)" opacity=".82" fill="none" stroke="url(#map)" stroke-width="2.15">{HATCH}</g>
 {dotted_name(config.get('name'), t, 860 - max(46, flag_height))}
 <path class="routes" d="{routes}" fill="none" stroke="{t['route']}" stroke-width="{weight}" stroke-linejoin="round" opacity=".78"/><g class="airports" fill="{t['dot']}" stroke="{t['dot_edge']}" stroke-width="{dot * .31:.1f}">{dots}</g>
 <g class="flags">{flag_svg}</g>
 <text x="{LX - 2}" y="1046" font-size="{title_size}" font-weight="700" fill="{t['label']}" letter-spacing=".3">{esc(title)}</text>
 <path transform="translate({LX + 14} 1083) scale(1.35)" d="{PLANE}" fill="{t['faint']}"/><text x="{LX + 42}" y="1094" font-size="{sub_size}" font-weight="600" fill="{t['faint']}" letter-spacing="1" xml:space="preserve">{subtitle}</text>
 {corner}{''.join(numbers)}{moon_line(laps, share, t) if f['mapped'] else ''}
-<g font-family="Mz,monospace" font-size="33.9" font-weight="600" fill="{t['ink']}" xml:space="preserve"><text x="{LX}" y="1824" textLength="{RX - LX}">{esc(line1)}</text><text x="{LX}" y="1870" textLength="{RX - LX}">{esc(line2)}</text></g></g>
-<g text-anchor="middle" fill="{t['credit']}" font-weight="400"><text x="{W / 2:g}" y="1850" font-size="20">{esc(small)}</text><text x="{W / 2:g}" y="1882" font-size="22" font-weight="600">{esc(CREDIT)}</text></g></svg>'''
-    return svg, f
+{code_lines(f, config, t)}'''
+    return frame(body, f'{title.title()}: {f["flights"]} flights', small, t, config, f['codes'],
+                 f'<clipPath id="land"><path d="{land_path()}" clip-rule="evenodd"/></clipPath>'), f
 
 
 # ---------------------------------------------------------------- files
@@ -738,10 +898,14 @@ def crop_png(data, height):
     return data[:8] + chunk(b'IHDR', bytes(head)) + chunk(b'IDAT', zlib.compress(pixels, 9)) + chunk(b'IEND', b''), width
 
 
-def shoot_devtools(binary, html_path, png_path, scale, timeout=60):
-    """Drive the browser over its DevTools pipe: exact size, and the fonts are certain to be loaded."""
+def devtools(binary, html_path, method, size=None, timeout=60, **params):
+    """Open a page over the browser's DevTools pipe and return the bytes `method` makes of it, or None where there is no pipe.
+
+    The size is exact and the fonts are certain to be loaded, which command-line screenshots do not promise.
+    `size` is (width, height, scale) in pixels.
+    """
     if os.name != 'posix':
-        return False
+        return None
     import fcntl
     import select
     to_child, from_child = os.pipe(), os.pipe()
@@ -777,27 +941,32 @@ def shoot_devtools(binary, html_path, png_path, scale, timeout=60):
                     raise CardError('the browser closed early')
                 buffer += block
 
-        def call(method, session=None, **params):
+        def call(name, session=None, **options):
             nonlocal number
             number += 1
-            message = {'id': number, 'method': method, 'params': params, **({'sessionId': session} if session else {})}
+            message = {'id': number, 'method': name, 'params': options, **({'sessionId': session} if session else {})}
             os.write(to_child[1], json.dumps(message).encode() + b'\0')
             return wait_for(lambda m, n=number: m.get('id') == n)
         try:
             tab = call('Target.createTarget', url='about:blank')['targetId']
             session = call('Target.attachToTarget', targetId=tab, flatten=True)['sessionId']
             call('Page.enable', session)
-            call('Emulation.setDeviceMetricsOverride', session, width=W, height=H, deviceScaleFactor=scale, mobile=False)
+            if size:
+                call('Emulation.setDeviceMetricsOverride', session, width=size[0], height=size[1], deviceScaleFactor=size[2], mobile=False)
             call('Page.navigate', session, url=Path(html_path).resolve().as_uri())
             wait_for(lambda m: m.get('method') == 'Page.loadEventFired')
             call('Runtime.evaluate', session, expression='document.fonts.ready.then(() => 1)', awaitPromise=True)
-            shot = call('Page.captureScreenshot', session, format='png')['data']
+            return base64.b64decode(call(method, session, **params)['data'])
         finally:
             process.kill()
             process.wait()
             os.close(to_child[1])
             os.close(from_child[0])
-    data, width = crop_png(base64.b64decode(shot), H * scale)
+
+
+def shoot_devtools(binary, html_path, png_path, scale):
+    shot = devtools(binary, html_path, 'Page.captureScreenshot', (W, H, scale), format='png')
+    data, width = crop_png(shot, H * scale) if shot else (None, None)
     if width != W * scale:
         return False
     Path(png_path).write_bytes(data)
@@ -853,21 +1022,15 @@ def save_png(svg, png_path, scale=2):
     return None
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('summary', type=Path)
-    parser.add_argument('--out', required=True, type=Path, help='.png, .html or .svg')
-    parser.add_argument('--config', type=Path, help='JSON with name, portrait, subtitle, units and privacy settings')
-    parser.add_argument('--theme', choices=list(PALETTES), default='atlas')
-    parser.add_argument('--scale', type=int, choices=(1, 2, 3), default=2, help='PNG pixels per layout pixel (default 2: 2160x3840)')
-    args = parser.parse_args()
+def run(args, drawing):
+    """Read the summary and settings, draw, print the list behind the numbers and write the file."""
     kind = args.out.suffix.lower()
     if kind not in ('.png', '.html', '.svg'):
         sys.exit('--out must end in .png, .html or .svg')
     try:
         summary = json.loads(args.summary.read_text(encoding='utf-8'))
         config = load_config(json.loads(args.config.read_text(encoding='utf-8')) if args.config else {}, args.config.parent if args.config else '.')
-        svg, f = draw(summary, config, args.theme)
+        svg, f, *extra = drawing(summary, config)
     except OSError as error:
         sys.exit(f'Could not read {error.filename}: {error.strerror}')
     except json.JSONDecodeError as error:
@@ -875,7 +1038,7 @@ def main():
     except CardError as error:
         sys.exit(f'Card problem: {error}')
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    print(details(f, config))
+    print('\n'.join([details(f, config)] + [line for lines in extra for line in lines]))
     if kind == '.png':
         engine = save_png(svg, args.out, args.scale)
         if not engine:
@@ -885,6 +1048,17 @@ def main():
     else:
         args.out.write_text(page(svg) if kind == '.html' else svg, encoding='utf-8')
     print(f'Card: {args.out}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('summary', type=Path)
+    parser.add_argument('--out', required=True, type=Path, help='.png, .html or .svg')
+    parser.add_argument('--config', type=Path, help='JSON with name, portrait, subtitle, units and privacy settings')
+    parser.add_argument('--theme', choices=list(PALETTES), default='atlas')
+    parser.add_argument('--scale', type=int, choices=(1, 2, 3), default=2, help='PNG pixels per layout pixel (default 2: 2160x3840)')
+    args = parser.parse_args()
+    run(args, lambda summary, config: draw(summary, config, args.theme))
 
 
 if __name__ == '__main__':
