@@ -135,7 +135,8 @@ def fit(text, size, room, weight=600, spacing=0, smallest=18):
     """Largest size (down to `smallest`) at which text fits; shortened with an ellipsis if even that is too wide."""
     full = text_width(text, size, weight, spacing)
     if full > room:
-        size = max(smallest, math.floor(size * room / full * 10) / 10)
+        fixed = spacing * len(text)  # letter spacing does not shrink with the size
+        size = max(smallest, math.floor(size * (room - fixed) / (full - fixed) * 10) / 10)
     if text_width(text, size, weight, spacing) > room:
         while text and text_width(text + '…', size, weight, spacing) > room:
             text = text[:-1]
