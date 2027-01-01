@@ -284,6 +284,18 @@ class RecordTests(unittest.TestCase):
         self.assertEqual([sorted(y['countries']) for y in s['annual']], [['DK', 'NO', 'SE'], ['NO', 'PT', 'SE']])
         self.assertEqual([r['new'] for r in sc.year_rows(s, pc.facts(s, pc.load_config({})))], [None, 1])
 
+    def test_every_airport_is_on_one_of_the_globes(self):
+        # Near a pole the main view is moved to where land is, and the small one has to follow.
+        for far in (('SFO', 'AKL'), ('ANC', 'PER'), ('SCL', 'PER', 'LIS'), ('TOS', 'ANC', 'NBO'), ('AKL', 'SCL', 'OSL')):
+            legs = [leg(f'{x}{k}', f'2025-0{i}-0{k + 1}', *ends) for i, x in enumerate(far, 1) for k, ends in enumerate((('JNB', x), (x, 'JNB')))]
+            with mock.patch.object(sc, 'globe', wraps=sc.globe) as made:
+                _, _, lines = draw('globe', summary(legs, home=('JNB',)))
+            centers = [c.args[1] for c in made.call_args_list]
+            for code in ('JNB', *far):
+                ref = sc.lookup(code)
+                self.assertGreater(max(sc.orthographic(ref['lon'], ref['lat'], *c)[2] for c in centers), sc.EDGE, (far, code))
+            self.assertFalse(any('neither' in line for line in lines), far)
+
     def test_pictures_say_when_distance_or_time_is_partial(self):
         legs = YEARS + [leg('w', '2024-10-01', 'OSL', 'QQX', None), leg('v', '2024-10-05', 'QQX', 'OSL')]
         s = summary(legs, start='2023-01-01')

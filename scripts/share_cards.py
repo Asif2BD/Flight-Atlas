@@ -176,7 +176,7 @@ def globe(name, center, cx, cy, r, f, t, weight=3, dot=7, clip=None, grid=15, by
     for code, p in f['airports'].items():
         if p:
             x, y, z = orthographic(*p, *center)
-            if z > .02:
+            if z > EDGE:
                 seen.append((code, cx + r * x, cy + r * y))
                 dots.append(f'<circle cx="{cx + r * x:.1f}" cy="{cy + r * y:.1f}" r="{dot}"/>')
     window = clip or f'<circle cx="{cx}" cy="{cy}" r="{r}"/>'
@@ -195,6 +195,9 @@ def globe(name, center, cx, cy, r, f, t, weight=3, dot=7, clip=None, grid=15, by
             + ('' if clip else f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{t["map"][3]}" stroke-width="2.4" opacity=".8"/>')), seen
 
 
+EDGE = .02  # an airport this close to the rim of a globe cannot be seen
+
+
 def draw_globe(summary, config, t, f):
     units, names = config.get('units', 'km'), quiet(f)[0]
     if not any(f['airports'].values()):
@@ -207,7 +210,12 @@ def draw_globe(summary, config, t, f):
     points = {c: p for c, p in endpoints(legs).items()} or {c: p for c, p in f['airports'].items() if p}
     (first, second), _ = globe_centers(legs, points)
     first = (first[0], max(-38, min(48, first[1])))
-    hidden = [c for c, p in f['airports'].items() if p and orthographic(*p, *first)[2] <= .02]
+    hidden = [c for c, p in f['airports'].items() if p and orthographic(*p, *first)[2] <= EDGE]
+    # The main view was moved off the pole, so make sure that the small globe shows all that it hides now.
+    worst = lambda center: min(orthographic(*f['airports'][c], *center)[2] for c in hidden)
+    if hidden and worst(second) <= EDGE:
+        second = max([(lon, lat) for lon in range(-180, 180, 10) for lat in range(-80, 81, 10)], key=worst)
+    lost = [c for c in hidden if orthographic(*f['airports'][c], *second)[2] <= EDGE]
     title = str(config.get('title') or f'{pc.period_title(f["start"], f["end"])} ON THE GLOBE')
     who = str(config.get('name') or '').strip()
     cx, cy, r = 540, 874, 404
@@ -233,7 +241,10 @@ def draw_globe(summary, config, t, f):
     body = (pc.top_row(f['homes'], t) + heading(title, who.upper() if who and pc.is_latin(who) else who or counts.upper(), t, 384, RX - LX)
             + main + tags + inset + numbers + (text(LX, 1632, counts, 29, t['note'], 400) if who else '')
             + f'<g class="flags" transform="translate(0 {832 if who else 812})">{flags}</g>' + pc.code_lines(f, config, t))
-    return body, title, False, '', [f'Hidden from the main view, shown in the small globe: {", ".join(sorted(set(hidden) - names))}'] if hidden else []
+    lines = [f'Hidden from the main view, shown in the small globe: {", ".join(sorted(set(hidden) - set(lost) - names))}'] if set(hidden) - set(lost) - names else []
+    if set(lost) - names:
+        lines.append(f'On neither globe, so name them in the reply: {", ".join(sorted(set(lost) - names))}')
+    return body, title, False, '', lines
 
 
 # ---------------------------------------------------------------- countries

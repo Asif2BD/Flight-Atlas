@@ -350,7 +350,10 @@ def private_words(countries, cities, airports):
     inside = [r for r in table().values() if r['country'] in countries]
     names = {c for c, _ in cities} | {country_name(c) for c in countries} | {n for c in countries for n in ALSO.get(c, ())}
     bounded = lambda words: '|'.join(re.escape(w) for w in sorted(words, key=len, reverse=True))
-    parts = [f'(?i:{bounded(names)})' if names else '', bounded(airports | {r['iata'] for r in inside} | {name for r in inside if len(r['city']) > 2 for name in (r['city'], r['city'].upper())})]
+    # Towns in any case as well, but for very short ones: Man and Van are towns somewhere, and words everywhere.
+    names |= {r['city'] for r in inside if len(r['city']) > 3}
+    short = {name for r in inside if len(r['city']) == 3 for name in (r['city'], r['city'].upper())}
+    parts = [f'(?i:{bounded(names)})' if names else '', bounded(airports | {r['iata'] for r in inside} | short)]
     return re.compile(rf'(?<![^\W_])(?:{"|".join(filter(None, parts))})(?![^\W_])') if any(parts) else re.compile(r'(?!)')
 
 

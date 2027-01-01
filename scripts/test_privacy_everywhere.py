@@ -252,6 +252,10 @@ class HideEverythingTests(unittest.TestCase):
         for country, title in (('GB', 'My UK year'), ('NL', 'Home from Holland'), ('US', 'Across America')):
             self.assertTrue(pc.told_place(title, {country}, set(), set()), title)
 
+    def test_a_town_in_lower_case_is_found(self):
+        self.assertEqual(pc.told_place('holiday in porto', {'PT'}, set(), set()), 'porto')
+        self.assertIsNone(pc.told_place('the man in the van', {'CI', 'TR'}, set(), set()))
+
     def test_one_flight_id_inside_another(self):
         s = summary([leg('f1', '2025-02-01', 'OSL', 'LIS'), leg('f12', '2025-03-01', 'OSL', 'CPH')])
         s['warnings'] = ['f1: check the time', 'f12: check the time']
