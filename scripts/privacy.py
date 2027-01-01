@@ -20,10 +20,10 @@ import functools
 import re
 
 from airports import lookup, table
+from analyze import NO_DURATION, NO_WAY_THERE
 from passport_card import CardError, match_places, private_airline, private_words, told_place
 
 OPEN = ('origin', 'destination')
-STANDARD_NOTES = ('The next flight left from another airport', 'Recorded flight has no reconciled')  # analyze.py's own words name no place
 
 
 @functools.lru_cache(maxsize=1)
@@ -64,6 +64,15 @@ def names_one(item, words):
     if isinstance(item, (list, tuple)):
         return any(names_one(v, words) for v in item)
     return bool(words.search(str(item)) or words.search(str((lookup(item) or {}).get('city') or '')))
+
+
+def last_look(item, words):
+    """Whatever was typed into a field that nobody expected a place in (a kind, a way of travel) goes as well."""
+    if isinstance(item, dict):
+        return {k: last_look(v, words) for k, v in item.items()}
+    if isinstance(item, list):
+        return [last_look(v, words) for v in item]
+    return words.sub('Private', item) if isinstance(item, str) else item
 
 
 def redact(summary, config):
@@ -180,7 +189,7 @@ def redact(summary, config):
                  **{k: known(g[k]) for k in ('leg_id', 'after_id', 'before_id') if g.get(k)}}
             for key in ('via', 'id'):
                 g.pop(key, None)
-            if not str(g.get('note') or '').startswith(STANDARD_NOTES):
+            if g.get('note') not in (NO_WAY_THERE, NO_DURATION):
                 g.pop('note', None)
             out.append(g)
         return out
@@ -193,4 +202,4 @@ def redact(summary, config):
     if hidden:
         n = len(hidden)
         s['privacy_note'] = f'{n} flight{"s are" if n != 1 else " is"} counted in the totals but not listed, as the traveler asked.'
-    return s
+    return last_look(s, names)

@@ -7,6 +7,9 @@ from places import places as find_places
 
 INCLUDED = {'reconstructed': {'flown','user_confirmed','strongly_supported','itinerary_only'}, 'confirmed': {'flown','user_confirmed'}}
 STATUSES = INCLUDED['reconstructed'] | {'planned','cancelled','missed','superseded','other_traveler','unresolved'}
+# The analyzer's own notes. privacy.py keeps only these, word for word; a note typed by hand can name any place.
+NO_WAY_THERE = 'The next flight left from another airport, and nothing in the record shows the way there. Not added to totals.'
+NO_DURATION = 'Recorded flight has no reconciled scheduled duration; no hours assigned.'
 DISPLAY = 'id departure_date origin destination airline operating_flight status origin_lat origin_lon destination_lat destination_lon origin_country destination_country'.split()
 
 def date(value):
@@ -218,7 +221,7 @@ def analyze(data):
         if g and g.get('from')==a['destination'] and g.get('to')==b['origin']:
             closed_ground.append({k:g.get(k) for k in ('id','after_id','before_id','from','to','status','mode','note','via') if k in g}); continue
         if (a['id'],b['id']) in explained: continue  # the ledger already says what happened here
-        gaps.append({'kind':'unresolved_transfer','after_id':a['id'],'before_id':b['id'],'from':a['destination'],'to':b['origin'],'note':'The next flight left from another airport, and nothing in the record shows the way there. Not added to totals.'})
+        gaps.append({'kind':'unresolved_transfer','after_id':a['id'],'before_id':b['id'],'from':a['destination'],'to':b['origin'],'note':NO_WAY_THERE})
     homes,home_inferred=homes_for(data['report'],selected)
     trip_list=build_trips(selected,homes,[(g['after_id'],g['before_id']) for g in closed_ground])
     # Only this traveler's own bookings can stand in for a missing return.
@@ -243,7 +246,7 @@ def analyze(data):
         t['countries']=[c['country'] for c in stays['countries'] if c['country'] in away or not c['cities']]
     for l in selected:
         l.pop('_sort')
-        if l['scheduled_minutes'] is None: gaps.append({'kind':'unknown_duration','after_id':l['id'],'note':'Recorded flight has no reconciled scheduled duration; no hours assigned.'})
+        if l['scheduled_minutes'] is None: gaps.append({'kind':'unknown_duration','after_id':l['id'],'note':NO_DURATION})
     monthly=[]; cursor=start.replace(day=1)
     while cursor<=min(end,asof):
         key=cursor.strftime('%Y-%m'); rows=[l for l in selected if l['departure_date'].startswith(key)]

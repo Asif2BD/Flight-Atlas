@@ -256,6 +256,16 @@ class HideEverythingTests(unittest.TestCase):
         self.assertEqual(pc.told_place('holiday in porto', {'PT'}, set(), set()), 'porto')
         self.assertIsNone(pc.told_place('the man in the van', {'CI', 'TR'}, set(), set()))
 
+    def test_typed_words_in_any_field_go(self):
+        typed = [{'kind': 'unknown_duration', 'after_id': 'long', 'note': 'Recorded flight has no reconciled scheduled duration; check the Lisbon ticket.'}, {'kind': 'maybe via Lisbon', 'note': 'x'}]
+        train = [{**record()['ground_segments'][0], 'mode': 'train booked in Lisbon'}]
+        s = {**record(), 'gaps': typed, 'ground_segments': train}
+        safe = redact(s, pc.load_config({'leave_out': {'countries': ['PT']}}))
+        self.assertNotIn('Lisbon', json.dumps(safe))
+        self.assertNotIn('note', safe['gaps'][0])
+        self.assertIn('no hours assigned', json.dumps(redact(record(), pc.load_config({'leave_out': {'countries': ['LU']}}))))  # the analyzer's own note stays
+        self.assertNotIn('Lisbon', ' '.join(text_of(d) for _, d in outputs(s, {'leave_out': {'countries': ['PT']}})))
+
     def test_one_flight_id_inside_another(self):
         s = summary([leg('f1', '2025-02-01', 'OSL', 'LIS'), leg('f12', '2025-03-01', 'OSL', 'CPH')])
         s['warnings'] = ['f1: check the time', 'f12: check the time']

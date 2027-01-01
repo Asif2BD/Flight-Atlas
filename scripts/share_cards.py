@@ -496,6 +496,7 @@ def draw_trip(summary, config, t, f):
         y += step
         if by:
             how = str(by.get('mode') or 'ground').replace('_', ' ')
+            how = 'ground' if f['private_words'].search(how) else how
             way = ' '.join(filter(None, (how, 'from', city_of(by['from']) if by['from'] not in names else '···', 'to', city_of(by['to']) if by['to'] not in names else '···')))
             out.append(text(222, y + step * .28, fit('by ' + way, min(23, step * .3), RX - 222, 400, 0, 12)[0], min(23, step * .3), t['faint'], 600))
             y += step * .45

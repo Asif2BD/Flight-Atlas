@@ -442,6 +442,7 @@ def facts(summary, config):
         'unknown_airline': sum(leg.get('airline') in (None, '', 'Unknown airline') for leg in legs),
         'left_out': {'countries': sorted(out_c), 'cities': sorted({c for c, _ in out_t}), 'airports': sorted(out_a)},
         'played_down': {'countries': sorted(low_c), 'cities': sorted({c for c, _ in low_t}), 'airports': sorted(low_a)},
+        'private_words': private_words(out_c | low_c, out_t | low_t, quiet),
         'private_airline': private_airline(summary, out_c | low_c, out_t | low_t, quiet),
         'open_trips': metrics.get('open_trip_count', 0), 'long_stops': [s for s in places.get('long_stops', []) if s['airport'] not in out_a],
     }
