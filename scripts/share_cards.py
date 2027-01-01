@@ -470,7 +470,7 @@ def draw_trip(summary, config, t, f):
         mid = y + step / 2
         show = lambda c: '···' if c in names else c
         a, b = show(leg['origin']), show(leg['destination'])
-        air = '' if leg.get('airline') in (None, 'Unknown airline') else leg['airline']
+        air = '' if leg.get('airline') in (None, 'Unknown airline') or f['private_airline'].search(leg['airline']) else leg['airline']
         base = mid + code * (.2 if roomy else .35)
         out.append(f'<path d="M{LX} {y:.1f}H{RX}" stroke="{t["fold"]}" stroke-width="1.4"/>' + text(LX, base, day(leg['departure_date']), min(27, step * .55), t['note'], 600)
                    + text(222, base, a, code, t['ink'], 700) + text(560, base, b, code, t['ink'], 700, 'end')
@@ -622,11 +622,10 @@ def draw(card, summary, config=None, theme='atlas', trip=None):
 
 def here_only(group, whole, part):
     """Keep the private places that the trip touches, as airport, city and country names it can match."""
-    legs, places = whole['included_legs'], whole.get('places') or {}
-    countries, cities, airports = pc.match_places(group, legs, places, 'privacy', whole.get('home_airports') or [])
-    used = {l[s] for l in part['included_legs'] for s in ('origin', 'destination')} | set(part.get('home_airports') or [])
-    here = {c['country'] for c in part['places']['countries'] + part['places']['transit_only_countries']} | {(lookup(a) or {}).get('country') for a in used}
-    return {'countries': sorted(countries & here), 'cities': sorted({c for c, _ in cities} & {c['city'] for c in part['places']['cities']}), 'airports': sorted(airports & used)}
+    countries, cities, airports = pc.match_places(group, whole, 'privacy', whole.get('home_airports') or [])
+    air, towns = pc.places_mentioned(part)
+    here = {c['country'] for c in part['places']['countries'] + part['places']['transit_only_countries']} | {country for _, country in towns}
+    return {'countries': sorted(countries & here), 'cities': sorted({c for c, _ in cities & towns}), 'airports': sorted(airports & set(air))}
 
 
 def main():

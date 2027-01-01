@@ -47,7 +47,9 @@ Same page, palettes, `--config` settings, privacy rules and PNG step as the Flig
 | `trip` | A close-up map fitted to one trip, then every flight in order, with trains and ferries between them | Needs `--trip` when the summary holds several; run it without to see the list. Up to 20 flights are listed. A trip right round the world gets the flat map. Trains and ferries between two airports are dotted |
 | `years` | Up to four years as small maps with flights, distance, hours and countries; from five years a table with bars | Up to 24 years. "New" countries are new within the report, not in their life. A year covered in part says so |
 
-`leave_out` and `play_down` work the same for the PDF, the web report, its covers and the spreadsheet (`privacy.py`): pass the same `--config`. There, flights to a place left off are not listed at all, and the totals still count them.
+`leave_out` and `play_down` work the same for the PDF, the web report, its covers, the spreadsheet (`privacy.py`) and the questions from `clarify.py`: pass the same `--config` every time. There, flights to a place left off are not listed at all, cancelled and planned ones included, and the totals still count them. Notes typed into gaps and train rides are left out of a report with private places, since they can name any village.
+
+Hiding a country hides every city and airport in it. Hiding a city hides its airports. Hiding an airport by its code hides its city too, unless the person also flew to another airport of that city. An airline that carries the place in its name, like Air Greenland, is not named either. `test_privacy_everywhere.py` hides each place of a made-up record in turn and searches every result for it.
 
 The trip card shows the dates of the flights, because that is the trip. It never says how long someone was in a country.
 

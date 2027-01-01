@@ -128,6 +128,8 @@ def export(summary, pdf_path, theme='atlas', layout='routes', engine='auto', kee
     for name, attempt in attempts:
         try:
             if attempt():
+                if not keep_html:  # a private report does not stay behind in the temporary folder
+                    shutil.rmtree(html_path.parent, ignore_errors=True)
                 return name, html_path
         except (OSError, ValueError, subprocess.SubprocessError):
             continue

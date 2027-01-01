@@ -32,7 +32,7 @@ def safe(value):
 
 def clock(value, leg):
     """Local time as printed on the ticket, with the days later it lands: 07:40 (+1)."""
-    if not value or 'T' not in value:
+    if not value or len(value) < 16:
         return ''
     later = (dt.date.fromisoformat(value[:10]) - dt.date.fromisoformat(leg['departure_date'][:10])).days
     return value[11:16] + (f' ({later:+d})' if later else '')

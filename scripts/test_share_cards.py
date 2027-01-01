@@ -224,7 +224,7 @@ class PrivacyTests(unittest.TestCase):
 
     def test_names_in_free_text_and_typos_stop_the_run(self):
         told = {**self.summary, 'report': {**self.summary['report'], 'title': 'My year with Peru in it'}}
-        with self.assertRaisesRegex(pc.CardError, 'title names a place'):
+        with self.assertRaisesRegex(pc.CardError, 'title names Peru'):
             redact(told, self.config)
         with self.assertRaisesRegex(pc.CardError, 'nothing in this report matches'):
             redact(self.summary, pc.load_config({'leave_out': {'cities': ['Limma']}}))

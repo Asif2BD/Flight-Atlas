@@ -3,6 +3,7 @@
 
   python3 clarify.py summary.json            # the message to send
   python3 clarify.py summary.json --json     # the same questions as data
+  python3 clarify.py summary.json --config card.json   # asks nothing about places they keep private
 
 Each question names the exact flight it is about and offers the same simple answers:
 send the ticket, boarding pass or a screenshot; say it was another way (train, car, bus, ferry);
@@ -120,15 +121,27 @@ def main():
     parser.add_argument('summary', type=Path)
     parser.add_argument('--json', action='store_true', help='print the questions as data')
     parser.add_argument('--limit', type=int, default=MAX_QUESTIONS)
+    parser.add_argument('--config', type=Path, help='passport_card.py settings; questions about places in leave_out and play_down are not asked')
     args = parser.parse_args()
     try:
         summary = json.loads(args.summary.read_text(encoding='utf-8'))
+        config = json.loads(args.config.read_text(encoding='utf-8')) if args.config else None
     except (OSError, json.JSONDecodeError) as error:
-        sys.exit(f'Could not read summary: {error}')
+        sys.exit(f'Could not read summary or config: {error}')
+    held = 0
+    if config:
+        from passport_card import CardError, load_config
+        from privacy import questions
+        try:
+            summary['clarifications'], held = questions(summary, load_config(config, args.config.parent))
+        except CardError as error:
+            sys.exit(f'Settings problem: {error}')
     if args.json:
         print(json.dumps(summary.get('clarifications', []), indent=2, ensure_ascii=False))
         return
-    print(message(summary, args.limit) or 'No open questions: every trip is closed, explained or has its return booked, and every flight has a time.')
+    if held:
+        print(f'{held} more {"questions are" if held != 1 else "question is"} about a place they keep private and not asked here.', file=sys.stderr)
+    print(message(summary, args.limit) or ('No other open questions.' if held else '') or 'No open questions: every trip is closed, explained or has its return booked, and every flight has a time.')
 
 
 if __name__ == '__main__':

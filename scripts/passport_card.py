@@ -202,55 +202,111 @@ def image_type(path):
     raise CardError('portrait must be a PNG, JPEG or WebP picture')
 
 
-def match_places(group, legs, places, setting, homes=()):
+def places_mentioned(summary):
+    """Every airport and city a summary names anywhere, not only on counted flights.
+
+    Returns ({airport code: (city, country)}, {(city, country)}). Cancelled, planned and duplicate bookings,
+    gaps, trains and plane changes are in it too, since reports and questions print those as well.
+    """
+    air, towns, places = {}, set(), summary.get('places') or {}
+
+    def airport(code, city=None, country=None):
+        if code:
+            ref = lookup(code) or {}
+            old = air.get(code, ('', ''))
+            air[code] = (ref.get('city') or city or old[0], country or old[1] or ref.get('country') or '')
+    for leg in summary.get('included_legs') or []:
+        for side in ('origin', 'destination'):
+            airport(leg.get(side), country=leg.get(side + '_country'))
+    for code in list(summary.get('home_airports') or []) + list(summary['report'].get('home_airports') or []):
+        airport(code)
+    for row in summary.get('exclusions') or []:
+        airport(row.get('origin')), airport(row.get('destination'))
+    for row in (summary.get('gaps') or []) + (summary.get('ground_segments') or []):
+        for end in (row.get('from'), row.get('to')):  # an airport code, or a place typed by hand
+            if end and (end in air or lookup(end)):
+                airport(end)
+            elif end:
+                towns.add((str(end), ''))
+        towns |= {(str(v['city']), str(v.get('country') or '').upper()) for v in row.get('via') or [] if isinstance(v, dict) and v.get('city')}
+    for row in places.get('transit_airports', []) + places.get('long_stops', []):
+        airport(row['airport'], row.get('city'), row.get('country'))
+    for row in places.get('cities', []) + [stay for trip in summary.get('trips') or [] for stay in trip.get('stays') or []]:
+        towns.add((row['city'], row['country']))
+        for code in row.get('airports') or []:
+            airport(code, row['city'], row['country'])
+    return air, towns | {v for v in air.values() if v[0]}
+
+
+def match_places(group, summary, setting, homes=()):
     """Turn a leave_out / play_down group into ISO codes, city keys and airport codes.
 
-    A name that matches nothing stops the run: a typo in a privacy setting must never pass silently.
+    Hiding a country hides its cities and airports, and hiding a city its airports. Hiding an airport by its code
+    hides the city as well, unless the person also flew to another airport there that stays. A name that matches
+    nothing stops the run: a typo in a privacy setting must never pass silently.
     """
-    air = {}
-    for leg in legs:
-        for side in ('origin', 'destination'):
-            ref = lookup(leg[side]) or {}
-            air[leg[side]] = (ref.get('city') or '', leg.get(side + '_country') or ref.get('country') or '')
+    air, towns = places_mentioned(summary)
     for home in homes:  # a home airport is printed even when no flight used it, so it is matched too
         ref = lookup(home) or {}
         air.setdefault(home, (ref.get('city') or '', ref.get('country') or ''))
+    places = summary.get('places') or {}
     listed = places.get('countries', []) + places.get('transit_only_countries', [])
     names = {c['name'].casefold(): c['country'] for c in listed}
-    known = {c['country'] for c in listed} | {country for _, country in air.values()}
+    known = ({c['country'] for c in listed} | {country for _, country in air.values()} | {country for _, country in towns}) - {''}
     names.update({country_name(c).casefold(): c for c in known})
     countries, cities, airports, missed = set(), set(), set(), []
     for value in group.get('countries', []):
         code = str(value).strip().upper()
         code = code if code in known else names.get(str(value).strip().casefold())
-        if code:
-            countries.add(code)
-            airports |= {a for a, (_, country) in air.items() if country == code}
-            cities |= {(c['city'], c['country']) for c in places.get('cities', []) if c['country'] == code}
-        else:
-            missed.append(f'country {value}')
+        countries.add(code) if code else missed.append(f'country {value}')
     for value in group.get('cities', []):
         want = str(value).strip().casefold()
-        hit = {(c['city'], c['country']) for c in places.get('cities', []) if c['city'].casefold() == want}
-        fields = {a for a, (city, _) in air.items() if city.casefold() == want}
-        fields |= {a for c in places.get('cities', []) if c['city'].casefold() == want for a in c.get('airports', [])}
-        if not hit and not fields:
-            missed.append(f'city {value}')
+        hit = {t for t in towns if t[0].casefold() == want}
         cities |= hit
-        airports |= fields
-        # Luxembourg, Djibouti: city and country share the name, so hiding one hides both.
-        same = {c for c in known if country_name(c).casefold() == want}
-        countries |= same
-        airports |= {a for a, (_, country) in air.items() if country in same}
+        if not hit:
+            missed.append(f'city {value}')
     for value in group.get('airports', []):
         code = str(value).strip().upper()
-        if code in air:
-            airports.add(code)
-        else:
-            missed.append(f'airport {value}')
+        airports.add(code) if code in air else missed.append(f'airport {value}')
     if missed:
         raise CardError(f'{setting}: nothing in this report matches {", ".join(missed)}. Check the spelling, so a place you meant to keep private is not shown.')
+    flown = {leg[side] for leg in summary.get('included_legs') or [] for side in ('origin', 'destination')} | set(homes)
+    for code in sorted(airports):
+        city = air[code]
+        if city[0] and not any(air[a] == city for a in flown - airports):
+            cities.add(city)
+    # Luxembourg, Djibouti: city and country share the name, so hiding one hides both.
+    countries |= {country for city, country in cities if country and country_name(country).casefold() == city.casefold()}
+    cities |= {t for t in towns if t[1] in countries or t[0].casefold() in {c.casefold() for c, _ in cities}}
+    airports |= {a for a, t in air.items() if t in cities or t[1] in countries}
     return countries, cities, airports
+
+
+NATIONAL = {'AE': 'Emirat', 'AR': 'Argentin', 'AZ': 'Azerbaij|Azal', 'BE': 'Belg|Brussels', 'BR': 'Brasil|Brazil', 'CH': 'Swiss', 'CN': 'Chinese', 'CY': 'Cypr', 'CZ': 'Czech', 'DE': 'German', 'DK': 'Danish', 'ES': 'Spanish|Iberia',
+            'FI': 'Finn', 'FR': 'French', 'GB': 'British|English|Scottish', 'GR': 'Greek|Hellenic', 'IE': 'Irish', 'IL': 'Israel', 'IT': 'Ital', 'KR': 'Korea', 'LA': 'Lao', 'LK': 'SriLank', 'LU': 'Luxair', 'NL': 'Dutch', 'NO': 'Norweg',
+            'PE': 'Peruv', 'PH': 'Philippin|Filipin', 'PL': 'Polish', 'PT': 'Portug', 'RU': 'Russia|Rossiya', 'SA': 'Saudi', 'SE': 'Swed', 'TH': 'Thai', 'TR': 'Turk|Türk', 'US': 'American', 'VN': 'Vietnam'}
+
+
+def private_airline(countries, cities):
+    """A pattern for airlines that carry the place in their name: Air Greenland, Buffalo Airways, Austrian."""
+    stems = {re.escape(c) for c, _ in cities if len(c) > 2}
+    for c in countries:
+        name = country_name(c)
+        stems |= {re.escape(name), *([re.escape(name[:-1])] if len(name) > 5 else []), *filter(None, [NATIONAL.get(c)])}
+    return re.compile(rf'(?<![^\W_])(?:{"|".join(sorted(stems, key=len, reverse=True))})', re.I) if stems else re.compile(r'(?!)')
+
+
+def private_words(countries, cities, airports):
+    """A pattern that finds any of these places in free text: names in any case, airport codes in capitals.
+
+    For a country it knows every airport and city there, since a note can name one that no flight touched.
+    """
+    from airports import table
+    inside = [r for r in table().values() if r['country'] in countries]
+    names = {c for c, _ in cities} | {country_name(c) for c in countries}
+    bounded = lambda words: '|'.join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+    parts = [f'(?i:{bounded(names)})' if names else '', bounded(airports | {r['iata'] for r in inside} | {name for r in inside if len(r['city']) > 2 for name in (r['city'], r['city'].upper())})]
+    return re.compile(rf'(?<![^\W_])(?:{"|".join(filter(None, parts))})(?![^\W_])') if any(parts) else re.compile(r'(?!)')
 
 
 # ---------------------------------------------------------------- numbers
@@ -285,8 +341,11 @@ def facts(summary, config):
         raise CardError('there are no flights in this period, so there is no card to draw')
     report, metrics, places = summary['report'], summary['metrics'], summary.get('places') or {}
     homes = [str(h).strip().upper() for h in (config['homes'] if config.get('homes') is not None else summary.get('home_airports') or [])]
-    out_c, out_t, out_a = match_places(config['leave_out'], legs, places, 'leave_out', homes)
-    low_c, low_t, low_a = match_places(config['play_down'], legs, places, 'play_down', homes)
+    out_c, out_t, out_a = match_places(config['leave_out'], summary, 'leave_out', homes)
+    low_c, low_t, low_a = match_places(config['play_down'], summary, 'play_down', homes)
+    told = private_words(out_c | low_c, out_t | low_t, out_a | low_a).search(str(config.get('title') or ''))
+    if told:
+        raise CardError(f'the title names {told.group()}, which should stay private: change the title')
     airports, seen = {}, []
     for leg in legs:
         p = coordinates(leg)
@@ -322,6 +381,7 @@ def facts(summary, config):
         'unknown_airline': sum(leg.get('airline') in (None, '', 'Unknown airline') for leg in legs),
         'left_out': {'countries': sorted(out_c), 'cities': sorted({c for c, _ in out_t}), 'airports': sorted(out_a)},
         'played_down': {'countries': sorted(low_c), 'cities': sorted({c for c, _ in low_t}), 'airports': sorted(low_a)},
+        'private_airline': private_airline(out_c | low_c, out_t | low_t),
         'open_trips': metrics.get('open_trip_count', 0), 'long_stops': [s for s in places.get('long_stops', []) if s['airport'] not in out_a],
     }
 
