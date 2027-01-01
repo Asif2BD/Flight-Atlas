@@ -2,10 +2,10 @@
 """Combine partial Flight Atlas ledgers (for example one per sub-agent or per half-year) into one draft.
 
 Stdlib only. Each input is a ledger v1 object or any JSON object with a "legs" list (plus optional
-"ground_segments" and "manual_gaps"). The output is a single ledger v1 draft ready for enrich.py.
+"ground_segments", "manual_gaps", "visits" and "airport_only"). The output is a single ledger v1 draft ready for enrich.py.
 
 What it does, and nothing more:
-- concatenates legs, ground segments and manual gaps;
+- concatenates legs, ground segments, manual gaps, visits and airport-only codes;
 - renames a clashing leg id (prefixing the input's file name) and updates references to it inside
   the same input (supersedes_id, duplicate_of, ground after_id/before_id, manual gap ids);
 - merges copies of the same physical flight that overlapping searches found twice: same traveler,
@@ -105,7 +105,7 @@ def rename_within(data, mapping):
 def merge(inputs, names=None):
     """Return (ledger, log). `inputs` are ledger-like dicts; `names` label them for renamed ids."""
     names = names or [f'part{i + 1}' for i in range(len(inputs))]
-    legs, ground, gaps, log = [], [], [], []
+    legs, ground, gaps, visits, airport_only, log = [], [], [], [], [], []
     used = set()
     report = {}
     copies = [json.loads(json.dumps(data)) for data in inputs]
@@ -142,6 +142,8 @@ def merge(inputs, names=None):
         legs.extend(data['legs'])
         ground.extend(g for g in data.get('ground_segments', []) if isinstance(g, dict))
         gaps.extend(g for g in data.get('manual_gaps', []) if isinstance(g, dict))
+        visits.extend(v for v in data.get('visits') or [] if isinstance(v, dict) and v not in visits)
+        airport_only.extend(c for c in data.get('airport_only') or [] if c not in airport_only)
 
     kept, byid, groups = [], {}, {}
     referenced = {leg.get(r) for leg in legs for r in REFS} - {None}
@@ -187,6 +189,10 @@ def merge(inputs, names=None):
         out['ground_segments'] = ground
     if gaps:
         out['manual_gaps'] = gaps
+    if visits:
+        out['visits'] = visits
+    if airport_only:
+        out['airport_only'] = airport_only
     return out, log
 
 
