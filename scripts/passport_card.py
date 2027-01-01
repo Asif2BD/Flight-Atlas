@@ -608,7 +608,12 @@ def draw(summary, config=None, theme='atlas'):
     title = str(config.get('title') or period_title(f['start'], f['end']) + ' FLIGHT PASSPORT')
     title, title_size = fit(title, 54, RX - LX - 134, 700, .3, 26)
     words = [str(w) for w in (config.get('subtitle') or ['PASSPORT']) if str(w).strip()]
-    sub_size = fit(' · '.join(words), 31, RX - LX - 180, 600, 1, 15)[1]
+    room = RX - LX - 180
+    while len(words) > 1 and text_width(' · '.join(words), 15, 600, 1) > room:
+        words.pop()  # too many words even at the smallest size: keep the first ones whole
+    sub_size = fit(' · '.join(words), 31, room, 600, 1, 15)[1]
+    if len(words) == 1:
+        words = [fit(words[0], 31, room, 600, 1, 15)[0]]
     # Each word is isolated so right-to-left words keep their own direction and order.
     subtitle = '<tspan> · </tspan>'.join(f'<tspan>⁨{esc(w)}⁩</tspan>' for w in words)
 
