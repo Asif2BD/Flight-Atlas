@@ -155,6 +155,7 @@ def redact(summary, config):
         trip['destinations'] = [masked(a) for a in trip['destinations'] if a not in out_a]
         trip['stays'] = [{**c, 'city': 'Private', 'airports': []} if (c['city'], c['country']) in low_t or c['country'] in low_c else {**c, 'airports': [masked(a) for a in c.get('airports') or [] if a not in out_a]}
                          for c in trip.get('stays') or [] if (c['city'], c['country']) not in out_t and c['country'] not in out_c]
+        trip['countries'] = [c for c in trip.get('countries') or [] if c not in out_c | low_c]
         if trip.get('breaks'):
             trip['breaks'] = [{**b, 'from': masked(b['from']), 'to': masked(b['to']), 'after_id': known(b['after_id']), 'before_id': known(b['before_id'])} for b in trip['breaks'] if not {b['from'], b['to']} & out_a]
         for key in ('home_change', 'return_booked', 'continues'):

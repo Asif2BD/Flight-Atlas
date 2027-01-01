@@ -231,6 +231,7 @@ def places_mentioned(summary):
         towns |= {(str(v['city']), str(v.get('country') or '').upper()) for v in row.get('via') or [] if isinstance(v, dict) and v.get('city')}
     for row in places.get('transit_airports', []) + places.get('long_stops', []):
         airport(row['airport'], row.get('city'), row.get('country'))
+    towns |= {('', c) for trip in summary.get('trips') or [] for c in trip.get('countries') or []}
     for row in places.get('cities', []) + [stay for trip in summary.get('trips') or [] for stay in trip.get('stays') or []]:
         towns.add((row['city'], row['country']))
         for code in row.get('airports') or []:
@@ -277,7 +278,7 @@ def match_places(group, summary, setting, homes=()):
             cities.add(city)
     # Luxembourg, Djibouti: city and country share the name, so hiding one hides both.
     countries |= {country for city, country in cities if country and country_name(country).casefold() == city.casefold()}
-    cities |= {t for t in towns if t[1] in countries or t[0].casefold() in {c.casefold() for c, _ in cities}}
+    cities |= {t for t in towns if t[0] and (t[1] in countries or t[0].casefold() in {c.casefold() for c, _ in cities})}
     airports |= {a for a, t in air.items() if t in cities or t[1] in countries}
     return countries, cities, airports
 

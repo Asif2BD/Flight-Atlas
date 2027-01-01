@@ -236,8 +236,11 @@ def analyze(data):
         return find_places(rows,homes,byid,[g for g in closed_ground if g['after_id'] in ids and g['before_id'] in ids],before,after,extra,airport_only)
     for t in trip_list:
         rows=[l for l in selected if l['id'] in set(t['leg_ids'])]
-        stays=part_places(rows)
+        stays=part_places(rows,extra=[v for v in visits if t['start_date']<=str(v.get('date') or '')[:10]<=t['end_date']])
         t['stays']=[{k:c[k] for k in ('city','country','airports')} for c in stays['cities'] if not c['home']]
+        # Countries too, since a checked visit can name a country without a city.
+        away={c['country'] for c in t['stays']}
+        t['countries']=[c['country'] for c in stays['countries'] if c['country'] in away or not c['cities']]
     for l in selected:
         l.pop('_sort')
         if l['scheduled_minutes'] is None: gaps.append({'kind':'unknown_duration','after_id':l['id'],'note':'Recorded flight has no reconciled scheduled duration; no hours assigned.'})
@@ -248,9 +251,12 @@ def analyze(data):
         cursor=(cursor.replace(day=28)+dt.timedelta(days=4)).replace(day=1)
     annual=[]; landed_later=[]
     for year in range(start.year,end.year+1):
-        rows=[l for l in selected if l['departure_date'].startswith(str(year))]
+        rows=[l for l in selected if l['departure_date'].startswith(str(year))]; ids={l['id'] for l in rows}
+        # A train over New Year joins flights of two years: its stops count in the year of their own date.
+        on_way=[{**v,'date':day} for g in closed_ground if not {g['after_id'],g['before_id']}<=ids for v in g.get('via') or [] if isinstance(v,dict) and v.get('city')
+                for day in [str(v.get('date') or byid[g['after_id']].get('departure_date') or '')[:10]] if day[:4]==str(year)]
         stays=part_places(rows,before=next((l for l in reversed(selected) if l['departure_date']<str(year)),before),after=next((l for l in selected if l['departure_date'][:4]>str(year)),after),
-                          extra=[v for v in visits if str(v.get('date') or '')[:4]==str(year)])
+                          extra=on_way+[v for v in visits if str(v.get('date') or '')[:4]==str(year)])
         # A flight over New Year belongs to the year it left, but the visit to the year it landed.
         here=landed_later+[c['country'] for c in stays['countries'] if year==end.year or (c['first_date'] or '')[:4]<=str(year)]
         landed_later=[c['country'] for c in stays['countries'] if c['country'] not in here]

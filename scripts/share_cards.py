@@ -360,17 +360,12 @@ def trip_summary(summary, trip):
     legs = [l for l in summary['included_legs'] if l['id'] in ids]
     homes = set(summary.get('home_airports') or [])
     stays = trip.get('stays') or []
-    for stop in (summary.get('places') or {}).get('cities', []):  # a place reached by road on this trip has no airport of its own
-        if not stop.get('airports') and trip['start_date'] <= (stop.get('first_date') or '') <= trip['end_date'] and not any(s['city'] == stop['city'] for s in stays):
-            stays = stays + [stop]
-    known = {s['country'] for s in stays}
+    visited = list(dict.fromkeys(c for c in [s['country'] for s in stays] + (trip.get('countries') or []) if c))
+    known = set(visited)
     touched = {l[s + '_country'] for l in legs for s in ('origin', 'destination') if l.get(s + '_country') and l[s] not in homes}
     minutes = [l['scheduled_minutes'] for l in legs if l['scheduled_minutes'] is not None]
     km = [l['estimated_distance_km'] for l in legs if l['estimated_distance_km'] is not None]
-    countries = []
-    for s in stays:
-        if s['country'] and s['country'] not in [c['country'] for c in countries]:
-            countries.append({'country': s['country'], 'name': country_name(s['country'])})
+    countries = [{'country': c, 'name': country_name(c)} for c in visited]
     home_countries = {(lookup(h) or {}).get('country') for h in homes}
     return {**summary, 'report': {**summary['report'], 'start_date': trip['start_date'], 'end_date': trip['end_date'], 'as_of': max(str(summary['report']['as_of'])[:10], trip['end_date'])},
             'included_legs': legs, 'home_airports': [h for h in summary.get('home_airports') or [] if any(h in (l['origin'], l['destination']) for l in legs)],

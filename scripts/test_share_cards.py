@@ -264,6 +264,26 @@ class RecordTests(unittest.TestCase):
         self.assertEqual([y['flights'] for y in s['annual']], [3, 1])  # flights stay with the day they left
         self.assertEqual([r['new'] for r in sc.year_rows(s, pc.facts(s, pc.load_config({})))], [None, 1])
 
+    def test_each_trip_keeps_its_own_checked_visits(self):
+        legs = [leg(f'{m}{k}', f'2025-0{m}-0{d}', *ends) for m in (3, 6) for k, d, ends in (('a', 1, ('OSL', 'LIS')), ('b', 8, ('LIS', 'OSL')))]
+        visits = [{'city': 'Seville', 'country': 'ES', 'date': f'2025-0{m}-04', 'status': 'user_confirmed'} for m in (3, 6)] + [{'country': 'AD', 'date': '2025-06-05', 'status': 'user_confirmed'}]
+        s = summary(legs, visits=visits)
+        self.assertEqual([sorted(t['countries']) for t in s['trips']], [['ES', 'PT'], ['AD', 'ES', 'PT']])
+        for trip in ('trip-1', 'trip-2'):
+            svg, f, _ = draw('trip', s, trip=trip)
+            self.assertIn('SEVILLE', ' '.join(words(svg)))
+        self.assertEqual(sorted(c['country'] for c in f['countries']), ['AD', 'ES', 'PT'])
+        svg, f, _ = draw('trip', s, trip='trip-2', leave_out={'countries': ['Andorra']})
+        self.assertEqual(sorted(c['country'] for c in f['countries']), ['ES', 'PT'])
+        self.assertNotIn('AD', redact(s, pc.load_config({'leave_out': {'countries': ['AD']}}))['trips'][1]['countries'])
+
+    def test_a_train_over_new_year_keeps_its_stop_in_the_old_year(self):
+        legs = [leg('a', '2023-12-29', 'OSL', 'CPH'), leg('b', '2024-01-05', 'ARN', 'OSL'), leg('c', '2024-05-01', 'OSL', 'LIS'), leg('d', '2024-05-09', 'LIS', 'OSL')]
+        train = [{**BY_TRAIN[0], 'via': [{'city': 'Malmo', 'country': 'SE', 'date': '2023-12-31'}]}]
+        s = summary(legs, start='2023-01-01', end='2024-12-31', ground_segments=train)
+        self.assertEqual([sorted(y['countries']) for y in s['annual']], [['DK', 'NO', 'SE'], ['NO', 'PT', 'SE']])
+        self.assertEqual([r['new'] for r in sc.year_rows(s, pc.facts(s, pc.load_config({})))], [None, 1])
+
     def test_pictures_say_when_distance_or_time_is_partial(self):
         legs = YEARS + [leg('w', '2024-10-01', 'OSL', 'QQX', None), leg('v', '2024-10-05', 'QQX', 'OSL')]
         s = summary(legs, start='2023-01-01')
