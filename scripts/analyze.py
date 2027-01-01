@@ -227,6 +227,14 @@ def analyze(data):
     after=next((l for l in outside if str(l.get('departure_date'))[:10]>str(end)),None)
     visits,airport_only=place_corrections(data,homes,{l[s] for l in selected for s in ('origin','destination')},start,end,asof,warnings)
     visited=find_places(selected,homes,byid,closed_ground,before,after,visits,airport_only)
+    def part_places(rows,before=None,after=None,extra=()):
+        # The same rules as the whole report, for one year or one trip.
+        ids={l['id'] for l in rows}
+        return find_places(rows,homes,byid,[g for g in closed_ground if g['after_id'] in ids and g['before_id'] in ids],before,after,extra,airport_only)
+    for t in trip_list:
+        rows=[l for l in selected if l['id'] in set(t['leg_ids'])]
+        stays=part_places(rows)
+        t['stays']=[{k:c[k] for k in ('city','country','airports')} for c in stays['cities'] if not c['home']]
     for l in selected:
         l.pop('_sort')
         if l['scheduled_minutes'] is None: gaps.append({'kind':'unknown_duration','after_id':l['id'],'note':'Recorded flight has no reconciled scheduled duration; no hours assigned.'})
@@ -238,7 +246,11 @@ def analyze(data):
     annual=[]
     for year in range(start.year,end.year+1):
         rows=[l for l in selected if l['departure_date'].startswith(str(year))]
-        annual.append({'year':year,'flights':len(rows),'minutes':sum(l['scheduled_minutes'] or 0 for l in rows),'unknown_duration_count':sum(l['scheduled_minutes'] is None for l in rows)})
+        stays=part_places(rows,before=next((l for l in reversed(selected) if l['departure_date']<str(year)),before),after=next((l for l in selected if l['departure_date'][:4]>str(year)),after),
+                          extra=[v for v in visits if str(v.get('date') or '')[:4]==str(year)])
+        annual.append({'year':year,'flights':len(rows),'minutes':sum(l['scheduled_minutes'] or 0 for l in rows),'unknown_duration_count':sum(l['scheduled_minutes'] is None for l in rows),
+                       'distance_km':round(sum(l['estimated_distance_km'] or 0 for l in rows)),'unmapped_flight_count':sum(l['estimated_distance_km'] is None for l in rows),
+                       'airports':sorted({l[s] for l in rows for s in ('origin','destination')}),'countries':[c['country'] for c in stays['countries']]})
     carriers=collections.defaultdict(lambda: {'flights':0,'minutes':0})
     routes=collections.Counter()
     for l in selected:

@@ -373,7 +373,11 @@ def details(f, config):
 
 # ---------------------------------------------------------------- drawing
 
-def card_outline():
+def card_outline(fold=True):
+    """The page's edge: a passport open at its fold, or one flat page."""
+    if not fold:
+        return (f'M{CX0 + 58} {CT}H{CX1 - 58}Q{CX1} {CT} {CX1} {CT + 58}V{CB - 58}Q{CX1} {CB} {CX1 - 58} {CB}H{CX0 + 58}'
+                f'Q{CX0} {CB} {CX0} {CB - 58}V{CT + 58}Q{CX0} {CT} {CX0 + 58} {CT}Z')
     left = (f'C{{x}} {FOLD + 300} {{b}} {FOLD + 250} {{b}} {FOLD + 150}C{{b}} {FOLD + 70} {{a}} {FOLD + 62} {{a}} {FOLD}'
             f'C{{a}} {FOLD - 62} {{c}} {FOLD - 70} {{c}} {FOLD - 150}C{{c}} {FOLD - 240} {{x}} {CT + 330} {{x}} {CT + 220}')
     right = (f'C{{x}} {CT + 330} {{c}} {FOLD - 240} {{c}} {FOLD - 150}C{{c}} {FOLD - 70} {{a}} {FOLD - 62} {{a}} {FOLD}'
@@ -600,6 +604,52 @@ def machine_lines(f, config):
     return head1 + '<' * (size - len(head1) - len(tail1)) + tail1, head2 + '<' * (size - len(head2) - len(tail2)) + tail2
 
 
+HATCH = ''.join(f'<circle cx="590" cy="90" r="{215 + i * 5.3:.1f}"/>' for i in range(150))
+
+
+def code_lines(f, config, t):
+    line1, line2 = machine_lines(f, config)
+    return (f'''<g font-family="Mz,monospace" font-size="33.9" font-weight="600" fill="{t['ink']}" xml:space="preserve"><text x="{LX}" y="1824" textLength="{RX - LX}">{esc(line1)}</text>'''
+            f'<text x="{LX}" y="1870" textLength="{RX - LX}">{esc(line2)}</text></g>')
+
+
+def frame(body, label, small, t, config, codes, defs='', fold=True):
+    """The passport page every card is printed on: paper, pattern, fonts and the credit. `body` is drawn on it."""
+    rng = random.Random(3)
+    waves = ''.join(f'<path d="M20 {y}q32 {-9 if i % 2 else 9} 64 0{"t64 0" * 16}"/>' for i, y in enumerate(range(CT + 6, FOLD - 6, 13)))
+    texture = []
+    words_ = codes or ['FLIGHT', 'PASSPORT']
+    for i in range(60):
+        row = []
+        while len(row) < 60:
+            batch = words_[:]
+            rng.shuffle(batch)
+            row += batch
+        texture.append(f'<text x="{-300 + (i % 3) * 17}" y="{i * 23}">{esc(" ".join(row[:60]))}</text>')
+    face = lambda family, name, weight_: (f'@font-face{{font-family:{family};font-weight:{weight_};src:url(data:font/woff2;base64,{_b64(KIT / name)})}}')
+    css = ''.join(face('B', f'barlow-semi-condensed-latin-{w}-normal.woff2', w) for w in (400, 600, 700)) + face('Mz', 'ibm-plex-mono-latin-600-normal.woff2', 600)
+    if config.get('subtitle_font'):
+        css += f'@font-face{{font-family:Sub;src:url(data:font/{Path(config["subtitle_font"]).suffix.lstrip(".").lower() or "ttf"};base64,{_b64(config["subtitle_font"])})}}'
+    stops = lambda colors, at: ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in zip(at, colors))
+    middle = (FOLD - CT) / (CB - CT)
+    outline = card_outline(fold)
+    line = f'''<path d="M{CX0} {FOLD}H{CX1}" stroke="{t['fold']}" stroke-width="1.6" opacity=".8"/>''' if fold else ''
+    shades = ((t['paper'][:2] + t['paper'][2:4] + (t['paper'][1], t['paper'][4]), (0, .33, f'{middle - .0001:.4f}', f'{middle + .0001:.4f}', .51, 1)) if fold
+              else ((t['paper'][0], t['paper'][1], t['paper'][4]), (0, .45, 1)))
+    lower = FOLD + 2 if fold else CT
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="card-title" font-family="B,Sub,Arial,sans-serif"><title id="card-title">{esc(label)}</title><style>{css}</style><defs>
+<linearGradient id="back" x1="0" y1="0" x2="0" y2="1">{stops(t['back'], (0, .5, 1))}</linearGradient>
+<linearGradient id="paper" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="{CT}" y2="{CB}">{stops(*shades)}</linearGradient>
+<radialGradient id="map" gradientUnits="userSpaceOnUse" cx="130" cy="380" r="980">{stops(t['map'], (0, .17, .3, .52, .72, .92, 1))}</radialGradient>
+<radialGradient id="earth" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#8FB4EE"/><stop offset="1" stop-color="#2546A8"/></radialGradient>
+{defs}<clipPath id="card"><path d="{outline}"/></clipPath><clipPath id="lower"><rect x="0" y="{lower}" width="{W}" height="{CB - lower}"/></clipPath><clipPath id="face"><circle cx="{RX - 52}" cy="1056" r="52"/></clipPath>
+<filter id="shadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="22" flood-color="#000" flood-opacity=".42"/></filter></defs>
+<rect width="{W}" height="{H}" fill="url(#back)"/><g transform="translate(0 {-LIFT})"><path d="{outline}" fill="url(#paper)" filter="url(#shadow)"/>
+<g clip-path="url(#card)"><g fill="none" stroke="{t['wave']}" stroke-width="1.3" opacity=".26">{waves}</g><g clip-path="url(#lower)"><g transform="translate(-60 {FOLD + 130}) rotate(-33)" font-size="17" font-weight="600" fill="{t['texture']}" opacity=".14" letter-spacing="1.5">{''.join(texture)}</g></g>{line}</g>
+{body}</g>
+<g text-anchor="middle" fill="{t['credit']}" font-weight="400"><text x="{W / 2:g}" y="1850" font-size="20">{esc(small)}</text><text x="{W / 2:g}" y="1882" font-size="22" font-weight="600">{esc(CREDIT)}</text></g></svg>'''
+
+
 def draw(summary, config=None, theme='atlas'):
     """Return (svg, facts). `config` must come from load_config."""
     config = config if config is not None else load_config({})
@@ -658,53 +708,24 @@ def draw(summary, config=None, theme='atlas'):
         corner = (f'<g fill="none" stroke="{t["label"]}" opacity=".8"><circle cx="{RX - 52}" cy="1056" r="50" stroke-width="2.6"/><circle cx="{RX - 52}" cy="1056" r="42" '
                   f'stroke-width="1.6" stroke-dasharray="0 6" stroke-linecap="round"/></g><path transform="translate({RX - 52} 1056) rotate(-35) scale(2.6)" d="{PLANE}" fill="{t["label"]}" opacity=".85"/>')
 
-    rng = random.Random(3)
-    waves = ''.join(f'<path d="M20 {y}q32 {-9 if i % 2 else 9} 64 0{"t64 0" * 16}"/>' for i, y in enumerate(range(CT + 6, FOLD - 6, 13)))
-    texture = []
-    words_ = f['codes'] or ['FLIGHT', 'PASSPORT']
-    for i in range(60):
-        row = []
-        while len(row) < 60:
-            batch = words_[:]
-            rng.shuffle(batch)
-            row += batch
-        texture.append(f'<text x="{-300 + (i % 3) * 17}" y="{i * 23}">{esc(" ".join(row[:60]))}</text>')
-    hatch = ''.join(f'<circle cx="590" cy="90" r="{215 + i * 5.3:.1f}"/>' for i in range(150))
     busy = len(f['pairs'])
     weight, dot = (2.5, 6.4) if busy <= 60 and len(f['airports']) <= 45 else (1.9, 5.2) if busy <= 120 else (1.5, 4.4)
     routes = ''.join(route_path(p) for p in f['pairs'].values())
     points = sorted((p for p in f['airports'].values() if p), key=lambda p: -p[1])
     dots = ''.join(f'<circle cx="{map_x(lon):.1f}" cy="{map_y(lat):.1f}" r="{dot}"/>' for lon, lat in points)
-    line1, line2 = machine_lines(f, config)
     small = 'Scheduled flight times, straight-line distances.' + (
         f' {f["unproven"]} of {f["flights"]} flights from bookings only, not confirmed as flown.' if f['unproven'] else '')
-    face = lambda family, name, weight_: (f'@font-face{{font-family:{family};font-weight:{weight_};src:url(data:font/woff2;base64,{_b64(KIT / name)})}}')
-    css = ''.join(face('B', f'barlow-semi-condensed-latin-{w}-normal.woff2', w) for w in (400, 600, 700)) + face('Mz', 'ibm-plex-mono-latin-600-normal.woff2', 600)
-    if config.get('subtitle_font'):
-        css += f'@font-face{{font-family:Sub;src:url(data:font/{Path(config["subtitle_font"]).suffix.lstrip(".").lower() or "ttf"};base64,{_b64(config["subtitle_font"])})}}'
-    stops = lambda colors, at: ''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in zip(at, colors))
-    middle = (FOLD - CT) / (CB - CT)
-    outline = card_outline()
-    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="card-title" font-family="B,Sub,Arial,sans-serif"><title id="card-title">{esc(title.title())}: {f['flights']} flights</title><style>{css}</style><defs>
-<linearGradient id="back" x1="0" y1="0" x2="0" y2="1">{stops(t['back'], (0, .5, 1))}</linearGradient>
-<linearGradient id="paper" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="{CT}" y2="{CB}">{stops(t['paper'][:2] + t['paper'][2:4] + (t['paper'][1], t['paper'][4]), (0, .33, f'{middle - .0001:.4f}', f'{middle + .0001:.4f}', .51, 1))}</linearGradient>
-<radialGradient id="map" gradientUnits="userSpaceOnUse" cx="130" cy="380" r="980">{stops(t['map'], (0, .17, .3, .52, .72, .92, 1))}</radialGradient>
-<radialGradient id="earth" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#8FB4EE"/><stop offset="1" stop-color="#2546A8"/></radialGradient>
-<clipPath id="land"><path d="{land_path()}" clip-rule="evenodd"/></clipPath><clipPath id="card"><path d="{outline}"/></clipPath><clipPath id="lower"><rect x="0" y="{FOLD + 2}" width="{W}" height="{CB - FOLD}"/></clipPath><clipPath id="face"><circle cx="{RX - 52}" cy="1056" r="52"/></clipPath>
-<filter id="shadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="22" flood-color="#000" flood-opacity=".42"/></filter></defs>
-<rect width="{W}" height="{H}" fill="url(#back)"/><g transform="translate(0 {-LIFT})"><path d="{outline}" fill="url(#paper)" filter="url(#shadow)"/>
-<g clip-path="url(#card)"><g fill="none" stroke="{t['wave']}" stroke-width="1.3" opacity=".26">{waves}</g><g clip-path="url(#lower)"><g transform="translate(-60 {FOLD + 130}) rotate(-33)" font-size="17" font-weight="600" fill="{t['texture']}" opacity=".14" letter-spacing="1.5">{''.join(texture)}</g></g><path d="M{CX0} {FOLD}H{CX1}" stroke="{t['fold']}" stroke-width="1.6" opacity=".8"/></g>
-{top_row(f['homes'], t)}
-<g clip-path="url(#land)" opacity=".82" fill="none" stroke="url(#map)" stroke-width="2.15">{hatch}</g>
+    body = f'''{top_row(f['homes'], t)}
+<g clip-path="url(#land)" opacity=".82" fill="none" stroke="url(#map)" stroke-width="2.15">{HATCH}</g>
 {dotted_name(config.get('name'), t, 860 - max(46, flag_height))}
 <path class="routes" d="{routes}" fill="none" stroke="{t['route']}" stroke-width="{weight}" stroke-linejoin="round" opacity=".78"/><g class="airports" fill="{t['dot']}" stroke="{t['dot_edge']}" stroke-width="{dot * .31:.1f}">{dots}</g>
 <g class="flags">{flag_svg}</g>
 <text x="{LX - 2}" y="1046" font-size="{title_size}" font-weight="700" fill="{t['label']}" letter-spacing=".3">{esc(title)}</text>
 <path transform="translate({LX + 14} 1083) scale(1.35)" d="{PLANE}" fill="{t['faint']}"/><text x="{LX + 42}" y="1094" font-size="{sub_size}" font-weight="600" fill="{t['faint']}" letter-spacing="1" xml:space="preserve">{subtitle}</text>
 {corner}{''.join(numbers)}{moon_line(laps, share, t) if f['mapped'] else ''}
-<g font-family="Mz,monospace" font-size="33.9" font-weight="600" fill="{t['ink']}" xml:space="preserve"><text x="{LX}" y="1824" textLength="{RX - LX}">{esc(line1)}</text><text x="{LX}" y="1870" textLength="{RX - LX}">{esc(line2)}</text></g></g>
-<g text-anchor="middle" fill="{t['credit']}" font-weight="400"><text x="{W / 2:g}" y="1850" font-size="20">{esc(small)}</text><text x="{W / 2:g}" y="1882" font-size="22" font-weight="600">{esc(CREDIT)}</text></g></svg>'''
-    return svg, f
+{code_lines(f, config, t)}'''
+    return frame(body, f'{title.title()}: {f["flights"]} flights', small, t, config, f['codes'],
+                 f'<clipPath id="land"><path d="{land_path()}" clip-rule="evenodd"/></clipPath>'), f
 
 
 # ---------------------------------------------------------------- files
@@ -738,10 +759,14 @@ def crop_png(data, height):
     return data[:8] + chunk(b'IHDR', bytes(head)) + chunk(b'IDAT', zlib.compress(pixels, 9)) + chunk(b'IEND', b''), width
 
 
-def shoot_devtools(binary, html_path, png_path, scale, timeout=60):
-    """Drive the browser over its DevTools pipe: exact size, and the fonts are certain to be loaded."""
+def devtools(binary, html_path, method, size=None, timeout=60, **params):
+    """Open a page over the browser's DevTools pipe and return the bytes `method` makes of it, or None where there is no pipe.
+
+    The size is exact and the fonts are certain to be loaded, which command-line screenshots do not promise.
+    `size` is (width, height, scale) in pixels.
+    """
     if os.name != 'posix':
-        return False
+        return None
     import fcntl
     import select
     to_child, from_child = os.pipe(), os.pipe()
@@ -777,27 +802,32 @@ def shoot_devtools(binary, html_path, png_path, scale, timeout=60):
                     raise CardError('the browser closed early')
                 buffer += block
 
-        def call(method, session=None, **params):
+        def call(name, session=None, **options):
             nonlocal number
             number += 1
-            message = {'id': number, 'method': method, 'params': params, **({'sessionId': session} if session else {})}
+            message = {'id': number, 'method': name, 'params': options, **({'sessionId': session} if session else {})}
             os.write(to_child[1], json.dumps(message).encode() + b'\0')
             return wait_for(lambda m, n=number: m.get('id') == n)
         try:
             tab = call('Target.createTarget', url='about:blank')['targetId']
             session = call('Target.attachToTarget', targetId=tab, flatten=True)['sessionId']
             call('Page.enable', session)
-            call('Emulation.setDeviceMetricsOverride', session, width=W, height=H, deviceScaleFactor=scale, mobile=False)
+            if size:
+                call('Emulation.setDeviceMetricsOverride', session, width=size[0], height=size[1], deviceScaleFactor=size[2], mobile=False)
             call('Page.navigate', session, url=Path(html_path).resolve().as_uri())
             wait_for(lambda m: m.get('method') == 'Page.loadEventFired')
             call('Runtime.evaluate', session, expression='document.fonts.ready.then(() => 1)', awaitPromise=True)
-            shot = call('Page.captureScreenshot', session, format='png')['data']
+            return base64.b64decode(call(method, session, **params)['data'])
         finally:
             process.kill()
             process.wait()
             os.close(to_child[1])
             os.close(from_child[0])
-    data, width = crop_png(base64.b64decode(shot), H * scale)
+
+
+def shoot_devtools(binary, html_path, png_path, scale):
+    shot = devtools(binary, html_path, 'Page.captureScreenshot', (W, H, scale), format='png')
+    data, width = crop_png(shot, H * scale) if shot else (None, None)
     if width != W * scale:
         return False
     Path(png_path).write_bytes(data)
@@ -853,21 +883,15 @@ def save_png(svg, png_path, scale=2):
     return None
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('summary', type=Path)
-    parser.add_argument('--out', required=True, type=Path, help='.png, .html or .svg')
-    parser.add_argument('--config', type=Path, help='JSON with name, portrait, subtitle, units and privacy settings')
-    parser.add_argument('--theme', choices=list(PALETTES), default='atlas')
-    parser.add_argument('--scale', type=int, choices=(1, 2, 3), default=2, help='PNG pixels per layout pixel (default 2: 2160x3840)')
-    args = parser.parse_args()
+def run(args, drawing):
+    """Read the summary and settings, draw, print the list behind the numbers and write the file."""
     kind = args.out.suffix.lower()
     if kind not in ('.png', '.html', '.svg'):
         sys.exit('--out must end in .png, .html or .svg')
     try:
         summary = json.loads(args.summary.read_text(encoding='utf-8'))
         config = load_config(json.loads(args.config.read_text(encoding='utf-8')) if args.config else {}, args.config.parent if args.config else '.')
-        svg, f = draw(summary, config, args.theme)
+        svg, f, *extra = drawing(summary, config)
     except OSError as error:
         sys.exit(f'Could not read {error.filename}: {error.strerror}')
     except json.JSONDecodeError as error:
@@ -875,7 +899,7 @@ def main():
     except CardError as error:
         sys.exit(f'Card problem: {error}')
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    print(details(f, config))
+    print('\n'.join([details(f, config)] + [line for lines in extra for line in lines]))
     if kind == '.png':
         engine = save_png(svg, args.out, args.scale)
         if not engine:
@@ -885,6 +909,17 @@ def main():
     else:
         args.out.write_text(page(svg) if kind == '.html' else svg, encoding='utf-8')
     print(f'Card: {args.out}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('summary', type=Path)
+    parser.add_argument('--out', required=True, type=Path, help='.png, .html or .svg')
+    parser.add_argument('--config', type=Path, help='JSON with name, portrait, subtitle, units and privacy settings')
+    parser.add_argument('--theme', choices=list(PALETTES), default='atlas')
+    parser.add_argument('--scale', type=int, choices=(1, 2, 3), default=2, help='PNG pixels per layout pixel (default 2: 2160x3840)')
+    args = parser.parse_args()
+    run(args, lambda summary, config: draw(summary, config, args.theme))
 
 
 if __name__ == '__main__':

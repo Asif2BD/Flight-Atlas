@@ -1,6 +1,6 @@
 ---
 name: flight-atlas
-description: Reconstruct annual or multi-year flight histories from connected email (or from the person's own list when email is not connected) and create polished flight reports, route-map covers, a shareable phone-sized flight passport card, charts, scheduled flight-hour totals, and gap audits. Use for a travel year in review, flight passport or year-in-flights picture, flight history, annual flight chart, or comparing travel across years; not flight booking or live tracking.
+description: Reconstruct annual or multi-year flight histories from connected email (or from the person's own list when email is not connected) and turn them into phone-sized pictures (flight passport, countries map, globe, one trip, years side by side), a full PDF report, a flight spreadsheet, route-map covers, charts, scheduled flight-hour totals and gap audits. Use for a travel year in review, flight passport or year-in-flights picture, every country flown to, one trip as a picture, flight history or flight list, or comparing travel across years; not flight booking or live tracking.
 ---
 
 # Flight Atlas by M Asif Rahman
@@ -9,7 +9,33 @@ description: Reconstruct annual or multi-year flight histories from connected em
 
 Turn a person's own travel evidence into an attractive, auditable flight report. Default to scheduled (advertised ticket) block duration, not actual airborne time. Support a calendar year, year-to-date, or any explicit date range. Make this work for any authorized connected mailbox; no particular person, account, airline, or home airport is assumed.
 
+## One prompt, one result
+
+When the request already names its result, as the ready-made prompts on the GitHub page do, make that one thing. Skip the menu and the setup questions below.
+
+| They ask for | Period unless they say | After `analyze.py` |
+| --- | --- | --- |
+| A flight passport, their year in one picture | the year named, else the last full year | `passport_card.py summary.json --out flight-passport.png` |
+| Every country they have flown to | everything their records hold | `share_cards.py countries summary.json --out countries.png` |
+| Their flights on a globe | the year named, else the last full year | `share_cards.py globe summary.json --out globe.png` |
+| One trip as a picture | the trip named, else the latest finished one | `share_cards.py trip summary.json --out trip.png` (`--trip trip-3` when the summary holds several) |
+| Years side by side | the last three full years | `share_cards.py years summary.json --out years.png` |
+| The full PDF report | the year named, else the last full year | `export_pdf.py summary.json --cover passport --out flight-report.pdf` |
+| A list or spreadsheet of flights | the year named, else the last full year | `flight_list.py summary.json --out flights.csv` |
+
+1. **Flights first.** If mail is connected, say in one line which mailbox you are reading and begin. If the prompt came with flights, use those. If there is neither, send one short message: ask them to connect their email, or to paste their flights (date, from, to, and times if they know them). Ask nothing else in it.
+2. **Fill in the rest yourself:** Atlas colors, kilometres (miles if that is how they write), no portrait, the name they go by if you already know it and otherwise none, and the home airport the analyzer works out. Search, reconcile, enrich and analyze as described below; a quick prompt never means a looser record.
+3. **Draw before you ask.** Make the first version from what you found, look at it, and send it. In the same message give the headline numbers, the countries or flights that are inferred rather than confirmed, and the open questions from `clarify.py`, at most five and numbered. End with one line on what they can change: name, photo, colors, or a place to leave off. They see it first and decide about sharing later.
+4. **Redraw the same picture** when they answer. Ask the next questions only if some are still open.
+
+For everything they ever flew, search one year at a time from the newest back, stop after two empty years in a row, and name the years that look thin. For one trip, find the flight home first, then work back to the day they left, and set the report dates to those two days. For several years, say when one year's mail is thinner than the rest, because that looks like flying less.
+
+Asked to install or adopt the skill from a link? It is installed only where the app lets you add skills and you saw it there. Otherwise say once that you are using it in this chat and that the ZIP on the GitHub page keeps it. If this app cannot run Python, say so plainly instead of drawing something similar another way.
+
 ## Start: connect email, or go straight to the questions
+
+This is for people who have not said what they want made.
+
 
 First check whether a mail search/read tool is connected. If it is, say which mailbox you will read and continue below. If it is not, follow [intake.md](references/intake.md): in one message, ask the person to connect their email through the assistant's normal connector flow, and in the same message ask the three questions that let them start without it: **timeframe**, **design** (layout and colours), and **gaps** (stretches with no flying, or trips they want to be sure are included). In that message also ask where **home** is (one or more home airports; trips start and end there) and whether they want just the cover image or the **full PDF report**. Never stall waiting for a connection, never ask for passwords or mail forwarding, and never ask for anything they already told you.
 
@@ -68,22 +94,26 @@ python3 "$SKILL_DIR/scripts/clarify.py" summary.json           # questions for t
 python3 "$SKILL_DIR/scripts/render_report.py" summary.json --out flight-report.html --theme atlas --layout routes --cover cover.svg
 python3 "$SKILL_DIR/scripts/export_pdf.py" summary.json --out flight-report.pdf --theme atlas --layout routes
 python3 "$SKILL_DIR/scripts/passport_card.py" summary.json --out flight-passport.png --config card.json --theme atlas
+python3 "$SKILL_DIR/scripts/share_cards.py" countries summary.json --out countries.png --config card.json   # or globe, trip, years
+python3 "$SKILL_DIR/scripts/flight_list.py" summary.json --out flights.csv
 python3 -m unittest discover -s "$SKILL_DIR/scripts" -p 'test_*.py'
 ```
 
 Choose `--layout routes`, `points`, `globe`, or `journey` separately from `--theme atlas`, `midnight`, `boarding-pass`, or `executive`. Preserve one analyzed snapshot across designs so the numbers do not drift. The renderer produces a local offline report, not a hosted website. No account secrets, raw email bodies, booking references, ticket numbers, passport details, or private source URLs belong in shareable covers. Use a separate private evidence ledger. Do not publish a person's travel history or share it with other recipients without authorization.
 
-Use the normal file delivery tools to attach the finished report. Unless the person already chose, ask once whether they want just the cover image or the **full PDF report**: the cover on its own page, the map, monthly and airline charts, every trip from start to finish, the coverage notes and every flight in the ledger. For the PDF run `export_pdf.py`; it renders the full report and prints it with headless Chrome/Chromium/Edge, WeasyPrint or wkhtmltopdf, whichever exists. If none does, it keeps the full HTML (`--cover-page` layout): deliver that with one line on printing it to PDF from a browser, or use the host's own browser/PDF tool. Open and inspect every page before delivering the PDF. If an image cover is requested, render/export the map-cover artifact and inspect the result before delivery. Do not substitute an HTML file for a requested PDF. If the user requests an interactive hosted site, use the host's site workflow and preserve access controls; the default is a private file.
+Use the normal file delivery tools to attach the finished report. Unless the person already chose, ask once whether they want just the cover image or the **full PDF report**: the cover on its own page, the map, monthly and airline charts, every trip from start to finish, the coverage notes and every flight in the ledger. For the PDF run `export_pdf.py` (`--cover passport` puts the Flight Passport on the first page); it renders the full report and prints it with headless Chrome/Chromium/Edge, WeasyPrint or wkhtmltopdf, whichever exists. If none does, it keeps the full HTML (`--cover-page` layout): deliver that with one line on printing it to PDF from a browser, or use the host's own browser/PDF tool. Open and inspect every page before delivering the PDF. If an image cover is requested, render/export the map-cover artifact and inspect the result before delivery. Do not substitute an HTML file for a requested PDF. If the user requests an interactive hosted site, use the host's site workflow and preserve access controls; the default is a private file.
 
 ## Make the Flight Passport card
 
 The Flight Passport is one tall picture (1080 × 1920, phone story size): a route map, the flags of the countries visited, flights, distance, flight time, cities, airports and airlines, and two comparisons, times around the Earth and the way to the Moon. It works for any year or range and any home airports, and uses the same `summary.json` as every other design. Settings and limits are in [designs.md](references/designs.md).
 
 1. **Get the numbers right first.** Finish the search, the gap questions and `analyze.py` as above. A card has little room for caveats, so settle open trips before drawing it, or tell the person what is still open.
-2. **Ask once, in one short message:** the name to print (or none), a portrait if they want one, extra languages for the small subtitle line, kilometres or miles, and **any place to leave off or keep quiet**. Use what they already told you. Never take a portrait from their mail or files without asking, and never alter the face: the card only crops it.
+2. **Ask once, in one short message** (after a ready-made prompt, draw first and ask with the picture): the name to print (or none), a portrait if they want one, extra languages for the small subtitle line, kilometres or miles, and **any place to leave off or keep quiet**. Use what they already told you. Never take a portrait from their mail or files without asking, and never alter the face: the card only crops it.
 3. **Write `card.json`** outside the skill folder with just those settings, then run `passport_card.py`. `leave_out` removes a place from the map, flags and place counts; `play_down` counts it but prints its name or code nowhere. A misspelled place stops the run, so nothing private slips through. Totals still include the flights to a place that was left off; say so.
 4. **Look at the picture** at full size and at phone size before sending it: name, flags, portrait crop, and every script in the subtitle (empty boxes mean the computer has no font for it; set `subtitle_font`).
 5. **Send the PNG, and put the list behind each number in the reply, not on the card.** The script prints it: countries with their cities, countries where they only changed planes, airports, airlines, and what was left off. Mark what is inferred ("no ticket, but the calendar and a ride to the terminal agree") and ask them to correct anything that looks wrong.
+
+The other four pictures (`share_cards.py`: `countries`, `globe`, `trip`, `years`) use the same page, `card.json`, colors and privacy settings, and the same five steps. They are drawn from the same summary, so their numbers match the passport and the report.
 
 Never show how many nights or days someone spent in a country, on the card or in the reply, unless they ask: it can matter for tax, visas and safety. Share the PNG rather than the HTML or SVG, which carry the portrait file as it was supplied. Posting it is the person's decision.
 

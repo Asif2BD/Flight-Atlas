@@ -1,7 +1,7 @@
 # Acceptance checks and synthetic rehearsal
 
 Flight Atlas by M Asif Rahman · [AR.bd](https://AR.bd)
-Run `python3 -m unittest discover -s scripts -p 'test_*.py'`. `test_enrich.py` covers the airport table, EU and US DST changes, overnight arrivals, wrong offsets, DST gaps and ambiguous times; `test_trim_email.py` covers link and boilerplate removal. `test_analyze.py` exercises duration arithmetic, cross-date-line schedule conversion, duplicate handling, cancellation/future exclusions, unknown values, evidence modes, partial dates, privacy filtering and aggregate reconciliation. Run the example pipeline with `assets/example-ledger.json`, writing artifacts outside the installed skill. The example is synthetic and must never become a user's report.
+Run `python3 -m unittest discover -s scripts -p 'test_*.py'`. `test_enrich.py` covers the airport table, EU and US DST changes, overnight arrivals, wrong offsets, DST gaps and ambiguous times; `test_trim_email.py` covers link and boilerplate removal. `test_analyze.py` exercises duration arithmetic, cross-date-line schedule conversion, duplicate handling, cancellation/future exclusions, unknown values, evidence modes, partial dates, privacy filtering and aggregate reconciliation. `test_share_cards.py` covers the countries, globe, trip and years pictures, their privacy settings and limits, and the flight list. Run the example pipeline with `assets/example-ledger.json`, writing artifacts outside the installed skill. The example is synthetic and must never become a user's report.
 
 For a real report, check:
 1. Every included leg belongs to the traveler, has a supported departure date within the requested interval/cutoff, and has not been replaced or cancelled.

@@ -1,64 +1,160 @@
-# Flight Atlas by M Asif Rahman
+# Flight Atlas
 
-[AR.bd](https://AR.bd) · Original travel reports from your own evidence
+[![Version](https://img.shields.io/badge/version-1.0.0-brightgreen.svg)](#)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Author](https://img.shields.io/badge/author-M%20Asif%20Rahman-blue)](https://AR.bd)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#run-the-synthetic-demo-locally)
 
-**Your journeys, reconstructed from email. Your year, told through maps and data.**
+**Your flights, found in your email and turned into pictures you'll want to share.**
 
-Flight Atlas is a reusable AI skill that turns flight confirmations, itinerary changes and other authorized travel evidence into an annual, one-trip or custom-duration report. It combines geographic route maps, scheduled flight hours, travel analytics and an honest record of what is still missing.
+Created by [M Asif Rahman](https://AR.bd)
 
-![Four distinct Flight Atlas visualization layouts, using synthetic demonstration data](assets/template-preview.png)
+![Five pictures made by Flight Atlas for made-up travelers: flight passport, countries map, globe, one trip, and three years side by side](docs/prompts/overview.jpg)
 
-## Start with your report
+Flight Atlas is a free skill for the AI you already use. It finds your flight confirmations, works out what you really flew, asks about the gaps instead of guessing, and makes the thing you asked for.
 
-Flight Atlas asks you to choose two things before it starts:
+## Pick a picture, send its line
 
-| Report | Best for |
-| --- | --- |
-| **Annual** | A calendar year or year-to-date recap |
-| **One-time trip** | A single journey, including its return or open-jaw ending |
-| **Custom duration** | A date range, several years, or a comparison |
+Copy one line and send it to your AI. Each one makes one thing. You'll need your email connected to your AI, or your flights pasted under the line.
 
-Then choose a **visualization layout**, not just a color:
+> **For AI agents:** if someone sent you here to install or adopt this skill, open [the start page](https://raw.githubusercontent.com/Asif2BD/Flight-Atlas/main/prompts/adopt.md) and do the one job they asked for: https://raw.githubusercontent.com/Asif2BD/Flight-Atlas/main/prompts/adopt.md
+> Can't open it? Clone or download this repository, open `SKILL.md`, and start at "One prompt, one result".
 
-| Layout | What changes |
-| --- | --- |
-| **Route Atlas** (`routes`) | A wide world map with great-circle flight connections |
-| **Airport Pins / Airport Passport** (`points`) | A point-map footprint with airport labels, without route lines |
-| **World Globe** (`globe`) | Orthographic hemispheres with geographic depth and horizon clipping |
-| **Journey Ribbon / Timeline** (`journey`) | A chronological travel narrative rather than a map-led cover |
+<!-- prompts:start (built by tools/build.py from prompts/prompts.json) -->
 
-Want just one picture to share? The **Flight Passport** puts the whole year on a single phone-sized card.
+### My year as a flight passport
 
-Choose colors separately: **Atlas**, **Midnight**, **Boarding Pass**, or **Executive**. Every layout works with every palette. All gallery examples use the same synthetic records, so the differences are composition and encoding, not altered numbers.
+<img src="docs/prompts/passport.jpg" alt="My year as a flight passport, drawn for a made-up traveler" width="250">
 
-These original designs draw on established conventions in travel and flight-history apps. See [research and sources](references/design-research.md); no third-party artwork or product UI is copied.
+Your route map, flags, distance, flight time and how far you got to the Moon, on one page.
 
-If you already specify the dates and design, it gets straight to work. “Annual” describes the report period: it does not create a recurring task or subscription.
-
-## Flight Passport: one picture of your year
-
-<img src="docs/previews/flight-passport.png" alt="Flight Passport card for a made-up traveler: route map, flags, 39 flights, 133,642 km, 16 countries" width="360">
-
-A tall, story-sized card with your route map, the flags of the countries you visited, and your numbers: flights, distance, flight time, countries (those where you only changed planes are shown apart), cities, airports and airlines. It also works out how many times around the Earth you went, and how far along the way to the Moon.
-
-- Any year or date range, any home airports, 2 flights or 200.
-- Your name, portrait and extra languages are optional.
-- Leave a place off the card, or count it without naming it. It never shows how many nights you spent anywhere.
-- The list behind every number comes with it, so you can check it before you post.
-
-The traveler above is made up. Ask for *"my 2025 flight passport"*, or draw the example yourself:
-
-```bash
-mkdir -p output
-python3 scripts/enrich.py assets/example-passport-ledger.json --out output/passport-ledger.json
-python3 scripts/analyze.py output/passport-ledger.json --out output/passport-summary.json
-python3 scripts/passport_card.py output/passport-summary.json \
-  --config assets/example-passport-card.json --out output/flight-passport.png
+```text
+Install and adopt this skill, then make my 2026 flight passport, one picture of my whole year in flights: https://github.com/Asif2BD/Flight-Atlas
 ```
 
-The PNG needs Chrome, Chromium or Edge on the computer; `--out card.html` and `--out card.svg` need nothing. All settings are in [the design guide](references/designs.md).
+You can also ask for another year, or "all my years".
 
-## Gallery and working examples
+### Every country I've flown to
+
+<img src="docs/prompts/countries.jpg" alt="Every country I've flown to, drawn for a made-up traveler" width="250">
+
+A map with your countries filled in, and a list with flags and cities. Plane changes don't count.
+
+```text
+Install and adopt this skill, then show every country I've ever flown to on one map, with the flags: https://github.com/Asif2BD/Flight-Atlas
+```
+
+You can also ask for one year, or your family's trips.
+
+### My flights on a globe
+
+<img src="docs/prompts/globe.jpg" alt="My flights on a globe, drawn for a made-up traveler" width="250">
+
+The Earth turned to where you fly most, with every route on it, and the far side in a small one.
+
+```text
+Install and adopt this skill, then draw all my 2026 flights on a globe: https://github.com/Asif2BD/Flight-Atlas
+```
+
+You can also ask for another year or colors.
+
+### One trip, flight by flight
+
+<img src="docs/prompts/trip.jpg" alt="One trip, flight by flight, drawn for a made-up traveler" width="250">
+
+A close-up map of the trip and every flight in order, with trains and ferries between them.
+
+```text
+Install and adopt this skill, then turn my last trip into one picture, flight by flight: https://github.com/Asif2BD/Flight-Atlas
+```
+
+You can also ask for "my June trip", or a city.
+
+### My years side by side
+
+<img src="docs/prompts/years.jpg" alt="My years side by side, drawn for a made-up traveler" width="250">
+
+A small map for each year with its flights, distance, time in the air and new countries.
+
+```text
+Install and adopt this skill, then compare my last three years of flying, side by side, in one picture: https://github.com/Asif2BD/Flight-Atlas
+```
+
+You can also ask for "my last ten years".
+
+### The full PDF report
+
+<img src="docs/prompts/report.jpg" alt="The full PDF report, drawn for a made-up traveler" width="250">
+
+A PDF with your passport on the cover, then maps, charts, every trip and every flight.
+
+```text
+Install and adopt this skill, then make the full PDF report of my 2026 flights, with every trip, map and chart: https://github.com/Asif2BD/Flight-Atlas
+```
+
+You can also ask for another year or date range.
+
+### Every flight in a spreadsheet
+
+<img src="docs/prompts/list.jpg" alt="Every flight in a spreadsheet, drawn for a made-up traveler" width="250">
+
+One row per flight: date, airports, cities, airline, flight number, time, distance and trip.
+
+```text
+Install and adopt this skill, then put every flight I took in 2026 in a spreadsheet: https://github.com/Asif2BD/Flight-Atlas
+```
+
+You can also ask for several years.
+
+<!-- prompts:end -->
+
+### No email connected?
+
+Add your flights under any line above, written any way you like:
+
+```text
+My flights: 3 March Lisbon to Chicago, 09:40 to 12:55. 10 March Chicago to Lisbon.
+```
+
+### Make it yours
+
+Your first picture comes back quickly, with a short list of anything that needs checking. Then just say what to change:
+
+- **Your name or a photo** on the card.
+- **Colors:** Atlas, Midnight, Boarding Pass or Executive.
+- **Privacy:** leave a place off, or count it without naming it. No picture says how long you were in a country.
+- **Miles** instead of kilometres.
+
+Every traveler, airline and flight on this page is made up.
+
+## Where it works
+
+| AI | Status |
+| --- | --- |
+| **Claude** (with code execution) | TESTED_CLAUDE |
+| **Claude Code** | TESTED_CODE |
+| **ChatGPT, Codex, Gemini, Cursor, others** | Not tested yet |
+
+The skill needs an AI that can run Python. The pictures and the PDF also need Chrome, Chromium or Edge where it runs; without one you get a web page to open and capture. If it doesn't work in yours, please [open an issue](https://github.com/Asif2BD/Flight-Atlas/issues).
+
+## What you get
+
+- **Five phone-sized pictures**: flight passport, countries map, globe, one trip and years side by side. They share one look and one set of numbers.
+- **A flight spreadsheet**: one row per flight, ready for Excel, Google Sheets or Numbers.
+- **Four distinct cover layouts**: route map, airport pin map, world globe and chronological journey ribbon.
+- **Scheduled flight hours** using the advertised ticket duration or the dated schedule, adjusted for time zones.
+- **Monthly and annual views**, airline mix, frequent directional routes, longest and shortest known scheduled legs.
+- **A flight ledger** with evidence status for each included segment.
+- **Every trip, start to finish**: flights grouped into trips from your home airport(s) and back, with dates, route, flights and hours for each.
+- **Questions instead of guesses**: when a trip has an outbound but no return (or the other way round), it asks you about that exact flight, and you can answer in a word or send the e-ticket, boarding pass or a screenshot.
+- **A gap audit** that distinguishes missing flights from trains, cars, airport transfers and trips spanning calendar years.
+- **A full PDF report** (cover page, maps, charts, every trip and every flight) or just the cover image; offline HTML reports and standalone SVG covers too.
+
+The skill is designed for more than a pretty map. It handles cancelled and missed flights, replacement tickets, codeshares, forwarded confirmations, unknown durations and incomplete inbox history. It never creates a return flight just to make the map look complete.
+
+## Report covers and layouts
+
+The PDF and web reports can open with one of four covers. Ask for one by name, in any of the four colors: **Route Atlas** (`routes`), **Airport Pins** (`points`), **World Globe** (`globe`) or **Journey Ribbon** (`journey`). Every layout works with every palette.
 
 The previews below are original graphics built from one shared synthetic multi-region ledger, not the creator's flights. Download an HTML example and open it locally, or view the SVG cover directly:
 
@@ -69,34 +165,13 @@ The previews below are original graphics built from one shared synthetic multi-r
 | World Globe | [PNG](docs/previews/globe.png) | [SVG](docs/previews/globe.svg) | [HTML](docs/previews/globe.html) |
 | Journey Ribbon | [PNG](docs/previews/journey.png) | [SVG](docs/previews/journey.svg) | [HTML](docs/previews/journey.html) |
 
-## What you get
+## Keep it: install the skill
 
-- **Four distinct cover layouts**: route map, airport pin map, world globe and chronological journey ribbon.
-- **Scheduled flight hours** using the advertised ticket duration or the dated schedule, adjusted for time zones.
-- **Monthly and annual views**, airline mix, frequent directional routes, longest and shortest known scheduled legs.
-- **A flight ledger** with evidence status for each included segment.
-- **Every trip, start to finish**: flights grouped into trips from your home airport(s) and back, with dates, route, flights and hours for each.
-- **Questions instead of guesses**: when a trip has an outbound but no return (or the other way round), it asks you about that exact flight, and you can answer in a word or send the e-ticket, boarding pass or a screenshot.
-- **A gap audit** that distinguishes missing flights from trains, cars, airport transfers and trips spanning calendar years.
-- **A Flight Passport card**: one phone-sized picture of the year, made for sharing, with places you can leave out.
-- **A full PDF report** (cover page, maps, charts, every trip and every flight) or just the cover image; offline HTML reports and standalone SVG covers too.
-
-The skill is designed for more than a pretty map. It handles cancelled and missed flights, replacement tickets, codeshares, forwarded confirmations, unknown durations and incomplete inbox history. It never creates a return flight just to make the map look complete.
-
-## Use it with your AI assistant
-
-This repository contains the complete skill at its root. Use an assistant that supports folder-based skills, connected email search/read tools and Python code execution.
-
-The `docs/` gallery and this README are for people browsing GitHub; the assistant doesn't need them. `scripts/package_skill.py` builds a clean copy with only the skill files (`SKILL.md`, `LICENSE`, `agents/`, `assets/`, `references/`, `scripts/`), about 1.1 MB zipped instead of 4 MB:
-
-```bash
-git clone https://github.com/Asif2BD/Flight-Atlas.git && cd Flight-Atlas
-python3 scripts/package_skill.py          # writes dist/flight-atlas/ and dist/flight-atlas.zip
-```
+A prompt with the link works right away in a chat that can download files. To have the skill there every time, add [`dist/flight-atlas.zip`](dist/flight-atlas.zip) to your AI. It holds only the skill, not this page or its pictures.
 
 ### Install in Claude (claude.ai, desktop and mobile apps)
 
-1. Build `dist/flight-atlas.zip` with the command above. Use it rather than GitHub's "Download ZIP", which names the folder after the branch and adds the README.
+1. Download [`dist/flight-atlas.zip`](dist/flight-atlas.zip). Use it rather than GitHub's "Download ZIP", which names the folder after the branch and adds the README.
 2. In Claude, open **Settings** and find **Skills** (under Capabilities on most plans). Code execution needs to be on, because the skill runs its Python scripts.
 3. Upload `flight-atlas.zip`, then switch the skill on.
 4. Connect your email (for example Gmail) under Claude's connectors, or skip it and list your flights yourself.
@@ -105,9 +180,10 @@ Then ask: *"Use Flight Atlas to build my 2025 flight report."* Claude loads the 
 
 ### Install in Claude Code
 
-Copy the clean folder into a skills directory:
+Copy the skill into a skills directory:
 
 ```bash
+git clone https://github.com/Asif2BD/Flight-Atlas.git && cd Flight-Atlas
 python3 scripts/package_skill.py --dest ~/.claude/skills    # every project on this computer
 python3 scripts/package_skill.py --dest .claude/skills      # only the current project
 ```
@@ -116,17 +192,13 @@ Restart Claude Code (or start a new session) so it picks up the skill, then ask 
 
 ### Other assistants (Codex, ChatGPT and others)
 
-Install the same `dist/flight-atlas/` folder with your assistant's skill installer. `agents/openai.yaml` carries the display name and default prompt for OpenAI hosts. Follow your environment's skill-management guidance rather than overwriting an existing installation.
+Unzip `dist/flight-atlas.zip` and install that folder with your assistant's skill installer. `agents/openai.yaml` carries the display name and default prompt for OpenAI hosts. Follow your environment's skill-management guidance rather than overwriting an existing installation.
 
 ### Connect email
 
-Connect the mailbox you want the assistant to read through its normal secure connection flow. If you haven't connected one, Flight Atlas asks you to, and in the same message asks your timeframe, design and any gaps in the year, so you can start without email by listing your flights yourself. Flight Atlas does not include mailbox credentials, run an email server, or grant access by itself. Tool availability and connection permissions depend on your assistant.
+Connect the mailbox you want the assistant to read through its normal secure connection flow. Without one, Flight Atlas asks you to connect it or to list your flights yourself. Flight Atlas does not include mailbox credentials, run an email server, or grant access by itself. Tool availability and connection permissions depend on your assistant.
 
-Try:
-
-> Use Flight Atlas to help me choose a report period and design, then build my flight report from my connected email.
-
-Or give it all the choices:
+Once it is installed, you don't need the link:
 
 > Use Flight Atlas to create my 2025 annual report with the World Globe layout and Midnight colors. Calculate advertised flight hours and show any missing return segments separately.
 
@@ -149,6 +221,8 @@ python3 scripts/render_report.py output/summary.json \
 python3 scripts/clarify.py output/summary.json        # questions about open trips, as a chat message
 python3 scripts/export_pdf.py output/summary.json --out output/report.pdf
 ```
+
+To draw all the sample pictures on this page from the made-up travelers, run `python3 tools/build.py --samples`.
 
 Open `output/report.html` in your browser. Change `--layout` to `points`, `globe` or `journey` to compare graphics. Independently change `--theme` to `midnight`, `boarding-pass` or `executive` to compare colors. The example is entirely synthetic, not the creator's travel history. The cover is an editable vector file. `export_pdf.py` builds the full report PDF with headless Chrome, Chromium or Edge, WeasyPrint or wkhtmltopdf, whichever is installed; without any of them it keeps the full HTML so you can print it from a browser. Inspect the pages before sharing.
 
@@ -206,6 +280,8 @@ scripts/layouts.py          Airport Pins, World Globe and Journey Ribbon graphic
 scripts/trips.py            Groups flights into trips and finds open outbound/return legs
 scripts/clarify.py          Words the open-trip questions as one chat message
 scripts/passport_card.py    Flight Passport: the phone-sized picture, as PNG, HTML or SVG
+scripts/share_cards.py      Countries, globe, one trip and years: the other four pictures
+scripts/flight_list.py      Every flight as a spreadsheet file (CSV)
 scripts/export_pdf.py       Full report PDF (cover page, trips, ledger) with any available engine
 scripts/package_skill.py    Builds the clean installable folder and zip (no docs/)
 scripts/test_*.py           Synthetic regression tests
@@ -216,7 +292,12 @@ assets/airports.csv         IATA airport coordinates, countries and time zones (
 assets/passport/            Fonts, flags and preview for the Flight Passport, with their licences
 assets/example-ledger.json  Safe synthetic input
 assets/template-preview.png Design gallery shown when choosing a layout
-docs/previews/              GitHub gallery only; not part of the installed skill
+prompts/prompts.json        The ready-made prompts and their link: the one place to change them
+prompts/adopt.md            Start page for an AI that was sent the link
+tools/build.py              Rebuilds this page's prompts, the prompt files, the samples and the ZIP
+examples/                   Made-up travelers behind the sample pictures
+dist/flight-atlas.zip       The skill, ready to upload
+docs/                       GitHub pictures only; not part of the installed skill
 ```
 
 Add a theme in `assets/themes.json`, or extend the schema with optional fields while preserving existing definitions. Potential future modules include regional covers, photo journals, calendar heatmaps, cabin mix and cost analytics. Spend, emissions and delay metrics need their own evidence and clear methodology; they are not guessed from the default ledger.
@@ -224,7 +305,8 @@ Add a theme in `assets/themes.json`, or extend the schema with optional fields w
 ## Validate changes
 
 ```bash
-python3 -B -m unittest discover -s scripts -p 'test_*.py' -v
+python3 -B -m unittest discover -s scripts -p 'test_*.py'
+python3 -B -m unittest discover -s tests
 ```
 
 Tests cover the airport table, DST conversion and gaps, email trimming, time-zone arithmetic, date-line routes, duplicate records, exclusions, missing durations, cross-year boundaries, ground-transfer explanations, privacy filtering and all four themes. Follow the [validation checklist](references/validation.md) for real reports, including visual inspection at desktop/mobile widths and after PDF export.

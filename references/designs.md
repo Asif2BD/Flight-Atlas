@@ -36,6 +36,19 @@ Settings, all optional, in the JSON passed with `--config` (example: `assets/exa
 
 Limits it was drawn for: 1 to 300 flights, 1 to 100 flags (two rows when there are many), names from two letters to very long ones (shortened to initials, then to the first name). The PNG needs Chrome, Chromium or Edge (set `FLIGHT_ATLAS_CHROME` if it is somewhere unusual) or the Playwright package; otherwise the HTML is kept and any browser can capture it.
 
+## Four more pictures (`scripts/share_cards.py`)
+
+Same page, palettes, `--config` settings, privacy rules and PNG step as the Flight Passport, each with its own subject:
+
+| Card | What it shows | Good to know |
+| --- | --- | --- |
+| `countries` | Visited countries filled in on the world map, then each with its flag, and its cities while there is room | 1 to 100 countries, in up to five columns. Countries where they only changed planes are tinted and named in one line, never counted |
+| `globe` | The Earth turned to where the airports are, with every route; the far side in a small globe when it has airports | Codes for the 26 most used airports at most; one without free space beside it is left out |
+| `trip` | A close-up map fitted to one trip, then every flight in order, with trains and ferries between them | Needs `--trip` when the summary holds several; run it without to see the list. Up to 20 flights are listed. A trip right round the world gets the flat map |
+| `years` | Up to four years as small maps with flights, distance, hours and countries; from five years a table with bars | Up to 24 years. "New" countries are new within the report, not in their life. A year covered in part says so |
+
+The trip card shows the dates of the flights, because that is the trip. It never says how long someone was in a country.
+
 ## Standard composition
 
 Cover: period, title, the chosen geographic or chronological graphic, recorded segments and scheduled hours with timed denominator. Avoid a cover crowded with every airport label; prioritize meaningful hubs, give remaining codes in the ledger. Route direction is from origin to destination, not inferred from a curve alone; preserve an origin→destination list.

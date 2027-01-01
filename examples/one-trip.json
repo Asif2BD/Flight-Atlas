@@ -1,0 +1,102 @@
+{
+ "schema_version": 1,
+ "report": {
+  "title": "Synthetic one-trip example",
+  "start_date": "2026-05-29",
+  "end_date": "2026-06-17",
+  "as_of": "2026-06-20",
+  "home_airports": [
+   "EDI"
+  ],
+  "coverage_note": "Fictional demonstration data. Not a real traveler or travel record."
+ },
+ "legs": [
+  {
+   "id": "t1",
+   "traveler_id": "sample",
+   "origin": "EDI",
+   "destination": "CPH",
+   "airline": "Example Air",
+   "operating_flight": "ZZ710",
+   "departure_local": "2026-05-29T11:25",
+   "arrival_local": "2026-05-29T14:20",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-trip"
+   ]
+  },
+  {
+   "id": "t2",
+   "traveler_id": "sample",
+   "origin": "ARN",
+   "destination": "HEL",
+   "airline": "Sample Airways",
+   "operating_flight": "ZZ711",
+   "departure_local": "2026-06-05T09:40",
+   "arrival_local": "2026-06-05T11:45",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-trip"
+   ]
+  },
+  {
+   "id": "t3",
+   "traveler_id": "sample",
+   "origin": "HEL",
+   "destination": "TOS",
+   "airline": "Testwing",
+   "operating_flight": "ZZ712",
+   "departure_local": "2026-06-09T12:10",
+   "arrival_local": "2026-06-09T13:05",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-trip"
+   ]
+  },
+  {
+   "id": "t4",
+   "traveler_id": "sample",
+   "origin": "TOS",
+   "destination": "BGO",
+   "airline": "Testwing",
+   "operating_flight": "ZZ713",
+   "departure_local": "2026-06-14T15:30",
+   "arrival_local": "2026-06-14T17:25",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-trip"
+   ]
+  },
+  {
+   "id": "t5",
+   "traveler_id": "sample",
+   "origin": "BGO",
+   "destination": "EDI",
+   "airline": "Example Air",
+   "operating_flight": "ZZ714",
+   "departure_local": "2026-06-17T18:05",
+   "arrival_local": "2026-06-17T18:25",
+   "status": "user_confirmed",
+   "evidence_ids": [
+    "synthetic-trip"
+   ]
+  }
+ ],
+ "ground_segments": [
+  {
+   "id": "g1",
+   "after_id": "t1",
+   "before_id": "t2",
+   "from": "CPH",
+   "to": "ARN",
+   "status": "user_confirmed",
+   "mode": "train",
+   "via": [
+    {
+     "city": "Gothenburg",
+     "country": "SE"
+    }
+   ]
+  }
+ ]
+}
