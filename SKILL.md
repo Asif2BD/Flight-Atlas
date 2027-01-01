@@ -24,18 +24,30 @@ When the request already names its result, as the ready-made prompts on the GitH
 | A list or spreadsheet of flights | the year named, else the last full year | `flight_list.py summary.json --out flights.csv` |
 
 1. **Flights first.** If mail is connected, say in one line which mailbox you are reading and begin. If the prompt came with flights, use those. If there is neither, send one short message: ask them to connect their email, or to paste their flights (date, from, to, and times if they know them). Ask nothing else in it.
-2. **Fill in the rest yourself:** Atlas colors, kilometres (miles if that is how they write), no portrait, the name they go by if you already know it and otherwise none, and the home airport the analyzer works out. Search, reconcile, enrich and analyze as described below; a quick prompt never means a looser record.
-3. **Draw before you ask.** Make the first version from what you found, look at it, and send it. In the same message give the headline numbers, the countries or flights that are inferred rather than confirmed, and the open questions from `clarify.py`, at most five and numbered. End with one line on what they can change: name, photo, colors, or a place to leave off. They see it first and decide about sharing later.
-4. **Redraw the same picture** when they answer. Ask the next questions only if some are still open.
+2. **Fill in the rest yourself:** Atlas colors, kilometres (miles if that is how they write), no portrait, and the name on their profile or tickets in `card.json`, passed with `--config card.json` (`{"name": "Nora Vale"}`). Set `home_airports` to the airport most of their trips start from, seen across all their mail and not only the period you draw. Without a year in what they typed, use the latest one that has passed and say so.
+3. **Keep the record strict.** Read [evidence.md](references/evidence.md) before you search; the other reference files can wait until you need them. The newest bookings are often cancelled, changed, in someone else's name or still to come, so check each one before you count it. Then write the ledger like this and run `enrich.py` and `analyze.py`:
 
-For everything they ever flew, first find their oldest flight mail, then search one year at a time from the newest back to it. Empty years in between are normal. Name the years that look thin. For one trip, find the flight home first, then work back to the day they left, and set the report dates to those two days. For several years, say when one year's mail is thinner than the rest, because that looks like flying less.
+```json
+{"schema_version": 1,
+ "report": {"title": "Nora's 2025 in flights", "start_date": "2025-01-01", "end_date": "2025-12-31", "as_of": "2026-01-02", "home_airports": ["OSL"]},
+ "legs": [
+  {"id": "f1", "traveler_id": "me", "origin": "OSL", "destination": "LIS", "airline": "Example Air", "operating_flight": "ZZ101",
+   "departure_local": "2025-03-01T09:40", "arrival_local": "2025-03-01T12:55", "status": "itinerary_only", "evidence_ids": ["mail-1"]},
+  {"id": "f2", "traveler_id": "me", "origin": "OPO", "destination": "OSL", "departure_date": "2025-03-08", "status": "user_confirmed", "evidence_ids": ["user-1"]}],
+ "ground_segments": [{"id": "g1", "after_id": "f1", "before_id": "f2", "from": "LIS", "to": "OPO", "mode": "train", "status": "documented"}]}
+```
 
-Asked to install or adopt the skill from a link? It is installed only where the app lets you add skills and you saw it there. Otherwise say once that you are using it in this chat and that the ZIP on the GitHub page keeps it. If this app cannot run Python, say so plainly instead of drawing something similar another way.
+   A flight without known times gets `departure_date` and no times. `itinerary_only` is a booking and nothing more; a second trace for that same flight (boarding pass, hotel on arrival, taxi from the airport, "how was your flight") makes it `strongly_supported`; `user_confirmed` is their own word. The one that replaces an old booking carries `supersedes_id`.
+4. **Draw before you ask.** Make the first version from what you found, look at it, and send it. In the same message give the headline numbers, which flights rest on a booking alone, what you left out and why, and the open questions, at most five and numbered: those from `clarify.py`, in your own short words, and any the script printed, such as a long stop that may not have been a visit. The countries include home, so say so. End with one line on what they can change: name, photo, colors, or a place to leave off. They see it first and decide about sharing later.
+5. **Redraw the same picture** when they answer. Ask the next questions only if some are still open.
+
+For everything they ever flew, first find their oldest flight mail, then search one year at a time from the newest back to it. Empty years in between are normal. Name the years that look thin. For one trip, find the last flight home that was really flown, then work back to the day they left, and set the report dates to those two days. For several years, say when one year's mail is thinner than the rest, because that looks like flying less.
+
+Asked to install or adopt the skill from a link? It is installed only where the app lets you add skills and you saw it there. Otherwise say once, at the end of your first message, that you are using it in this chat and that the ZIP on the GitHub page keeps it for apps that take skills. If this app cannot run Python, say so plainly instead of drawing something similar another way.
 
 ## Start: connect email, or go straight to the questions
 
 This is for people who have not said what they want made.
-
 
 First check whether a mail search/read tool is connected. If it is, say which mailbox you will read and continue below. If it is not, follow [intake.md](references/intake.md): in one message, ask the person to connect their email through the assistant's normal connector flow, and in the same message ask the three questions that let them start without it: **timeframe**, **design** (layout and colours), and **gaps** (stretches with no flying, or trips they want to be sure are included). In that message also ask where **home** is (one or more home airports; trips start and end there) and whether they want just the cover image or the **full PDF report**. Never stall waiting for a connection, never ask for passwords or mail forwarding, and never ask for anything they already told you.
 
@@ -107,7 +119,7 @@ Use the normal file delivery tools to attach the finished report. Unless the per
 
 The Flight Passport is one tall picture (1080 × 1920, phone story size): a route map, the flags of the countries visited, flights, distance, flight time, cities, airports and airlines, and two comparisons, times around the Earth and the way to the Moon. It works for any year or range and any home airports, and uses the same `summary.json` as every other design. Settings and limits are in [designs.md](references/designs.md).
 
-1. **Get the numbers right first.** Finish the search, the gap questions and `analyze.py` as above. A card has little room for caveats, so settle open trips before drawing it, or tell the person what is still open.
+1. **Get the numbers right first.** Finish the search, the gap questions and `analyze.py` as above. A card has little room for caveats, so settle open trips before drawing it, or, after a ready-made prompt, send it with what is still open.
 2. **Ask once, in one short message** (after a ready-made prompt, draw first and ask with the picture): the name to print (or none), a portrait if they want one, extra languages for the small subtitle line, kilometres or miles, and **any place to leave off or keep quiet**. Use what they already told you. Never take a portrait from their mail or files without asking, and never alter the face: the card only crops it.
 3. **Write `card.json`** outside the skill folder with just those settings, then run `passport_card.py`. `leave_out` removes a place from the map, flags and place counts; `play_down` counts it but prints its name or code nowhere. A misspelled place stops the run, so nothing private slips through. Totals still include the flights to a place that was left off; say so.
 4. **Look at the picture** at full size and at phone size before sending it: name, flags, portrait crop, and every script in the subtitle (empty boxes mean the computer has no font for it; set `subtitle_font`).

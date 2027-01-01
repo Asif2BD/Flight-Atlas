@@ -9,6 +9,7 @@ ticket numbers or email details. Stdlib only.
 """
 import argparse
 import csv
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -18,13 +19,21 @@ from places import country_name
 from render_report import plain
 
 MILES = 0.621371
-HEAD = ['Date', 'From', 'From city', 'From country', 'To', 'To city', 'To country', 'Airline', 'Flight', 'Scheduled time', 'Hours', 'Distance', 'Trip', 'How sure']
+HEAD = ['Date', 'Departs', 'Arrives', 'From', 'From city', 'From country', 'To', 'To city', 'To country', 'Airline', 'Flight', 'Scheduled duration', 'Hours', 'Distance', 'Trip', 'How sure']
 
 
 def safe(value):
     """Text that a spreadsheet would run as a formula is kept as text."""
     value = str(value if value is not None else '')
     return "'" + value if value[:1] in '=+-@\t\r' else value
+
+
+def clock(value, leg):
+    """Local time as printed on the ticket, with the days later it lands: 07:40 (+1)."""
+    if not value or 'T' not in value:
+        return ''
+    later = (dt.date.fromisoformat(value[:10]) - dt.date.fromisoformat(leg['departure_date'][:10])).days
+    return value[11:16] + (f' ({later:+d})' if later else '')
 
 
 def rows(summary, units='km'):
@@ -35,8 +44,8 @@ def rows(summary, units='km'):
             ref = lookup(leg[side]) or {}
             ends += [leg[side], ref.get('city') or '', country_name(leg.get(side + '_country') or ref.get('country') or '')]
         minutes, km = leg.get('scheduled_minutes'), leg.get('estimated_distance_km')
-        yield [leg['departure_date'], *map(safe, ends), safe('' if leg.get('airline') == 'Unknown airline' else leg.get('airline')), safe(leg.get('operating_flight')),
-               f'{minutes // 60}:{minutes % 60:02d}' if minutes is not None else '', round(minutes / 60, 2) if minutes is not None else '',
+        yield [leg['departure_date'], clock(leg.get('departure_local'), leg), clock(leg.get('arrival_local'), leg), *map(safe, ends), safe('' if leg.get('airline') == 'Unknown airline' else leg.get('airline')), safe(leg.get('operating_flight')),
+               f'{minutes // 60}h {minutes % 60:02d}m' if minutes is not None else '', round(minutes / 60, 2) if minutes is not None else '',
                round(km * (MILES if units == 'mi' else 1)) if km is not None else '', trips.get(leg['id'], ''), plain(leg.get('status'))]
 
 
@@ -61,7 +70,7 @@ def main():
         writer.writerow([f'Distance ({args.units})' if h == 'Distance' else h for h in HEAD])
         writer.writerows(table)
     metrics = summary['metrics']
-    print(f'{len(table)} flights, {metrics["known_duration_count"]} with a known time, {metrics.get("open_trip_count", 0)} open trips: {args.out}')
+    print(f'{len(table)} flights, {metrics["known_duration_count"]} with a known time, trips with a flight missing: {metrics.get("open_trip_count", 0)}. File: {args.out}')
 
 
 if __name__ == '__main__':

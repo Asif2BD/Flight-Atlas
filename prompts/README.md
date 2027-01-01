@@ -78,7 +78,7 @@ You can also ask for another year or date range.
 
 <img src="../docs/prompts/list.jpg" alt="Every flight in a spreadsheet, drawn for a made-up traveler" width="250">
 
-One row per flight: date, airports, cities, airline, flight number, time, distance and trip.
+One row per flight: date, local times, airports, cities, airline, flight number, duration and distance.
 
 ```text
 Install and adopt this skill, then put every flight I took in 2026 in a spreadsheet: https://github.com/Asif2BD/Flight-Atlas

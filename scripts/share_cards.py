@@ -162,8 +162,10 @@ def line(points, center, cx, cy, r):
     return out
 
 
-def globe(name, center, cx, cy, r, f, t, weight=3, dot=7, clip=None, grid=15):
+def globe(name, center, cx, cy, r, f, t, weight=3, dot=7, clip=None, grid=15, by_land=()):
     """One view of the Earth with the routes and airports on it. `clip` is a window for close-ups."""
+    at = [orthographic(*p, *center) for p in f['airports'].values() if p]
+    dot = pc.dot_size([(r * x, r * y) for x, y, z in at if z > .02], dot, 3)
     shade = pc.mix((t['paper'][1], t['map'][4]), .22, 0, 1)
     land = ''.join(filter(None, (rim(dense(ring), center, cx, cy, r) for poly in pc.polygons() for ring in poly)))
     lines = ''.join(line([(lon, lat) for lat in range(-88, 89, 2)], center, cx, cy, r) for lon in range(-180, 180, grid))
@@ -187,6 +189,7 @@ def globe(name, center, cx, cy, r, f, t, weight=3, dot=7, clip=None, grid=15):
             f'<g clip-path="url(#{name})"><circle cx="{cx}" cy="{cy}" r="{r}" fill="{t["paper"][1]}" opacity=".75"/><g fill="none" stroke="url(#map)" stroke-width="3.1">{hatch}</g></g>'
             f'<path d="{land}" fill="none" stroke="{t["map"][3]}" stroke-width="1.1" opacity=".6"/>'
             f'<path class="routes" d="{routes}" fill="none" stroke="{t["route"]}" stroke-width="{weight}" stroke-linejoin="round" opacity=".88"/>'
+            + (f'<path class="ground" d="{"".join(line(arc(a[1], a[0], b[1], b[0]), center, cx, cy, r) for a, b in by_land)}" fill="none" stroke="{t["note"]}" stroke-width="{weight}" stroke-dasharray="0 9" stroke-linecap="round"/>' if by_land else '') +
             f'<g class="airports" fill="{t["dot"]}" stroke="{t["dot_edge"]}" stroke-width="{dot * .31:.1f}">{"".join(dots)}</g></g>'
             + ('' if clip else f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{t["map"][3]}" stroke-width="2.4" opacity=".8"/>')), seen
 
@@ -214,8 +217,9 @@ def draw_globe(summary, config, t, f):
     tags, _ = labels([(x, y, code if code in shown else '') for code, x, y in sorted(seen, key=lambda s: -used.get(s[0], 0))], t, (cx - r, cy - r, cx + r, cy + r), 21)
     inset = ''
     if hidden:
-        small, _ = globe('g2', second, 888, 1318, 104, f, t, 2, 4.4, grid=30)
-        inset = f'<circle cx="888" cy="1318" r="113" fill="{t["paper"][1]}"/>' + small + text(888, 1446, 'THE OTHER SIDE', 19, t['note'], 600, 'middle', 1.5)
+        small, far = globe('g2', second, 888, 1318, 104, f, t, 2, 4.4, grid=30)
+        far, _ = labels([(x, y, code if code in hidden and code not in names else '') for code, x, y in far], t, (770, 1200, 1006, 1428), 17)
+        inset = f'<circle cx="888" cy="1318" r="113" fill="{t["paper"][1]}"/>' + small + far + text(888, 1446, 'THE OTHER SIDE', 19, t['note'], 600, 'middle', 1.5)
     dist = distance(f['km'], units)
     lap, *_ = pc.compare(f['km'])
     cols = [(LX, one(f['flights'], 'FLIGHT'), [(f'{f["flights"]:,}', '')]), (300, 'DISTANCE', [dist] if f['mapped'] else [('–', '')]),
@@ -291,7 +295,7 @@ def draw_countries(summary, config, t, f):
         ref = lookup((c.get('airports') or [None])[0]) or c
         if isinstance(ref.get('lat'), (int, float)) and isinstance(ref.get('lon'), (int, float)):
             dots.append((pc.map_x(ref['lon']), pc.map_y(ref['lat'])))
-    r = 6 if len(dots) <= 60 else 4.4
+    r = pc.dot_size(dots, 4.6 if len(dots) <= 60 else 3.8, 2.8)
     title = str(config.get('title') or f'{n} {one(n, "COUNTRY", "COUNTRIES")}')
     period = pc.period_title(f['start'], f['end'])
     sub = f'{period} · {len(f["cities"])} {one(len(f["cities"]), "CITY", "CITIES")}' + (f' · {len(passed)} MORE IN TRANSIT' if passed else '')
@@ -368,7 +372,7 @@ def trip_summary(summary, trip):
                         'estimated_distance_km': round(sum(km)), 'mapped_flight_count': len(km), 'open_trip_count': int(any(x in ('outbound_missing', 'return_missing', 'gap') for x in [trip['status'], *trip.get('flags', [])]))}}
 
 
-def close_up(f, t, names, taken=()):
+def close_up(f, t, names, taken=(), by_land=()):
     """Map window fitted to the trip: a curved close-up, or the flat world map when the trip goes too far round."""
     pts = [q for p in f['pairs'].values() for q in arc(*p, steps=40)] or [p for p in f['airports'].values() if p]
     x0, y0, w, h = WIDE
@@ -398,7 +402,7 @@ def close_up(f, t, names, taken=()):
     flat = [orthographic(*q, *center) for q in pts]
     wide, high = max(q[0] for q in flat) - min(q[0] for q in flat), max(q[1] for q in flat) - min(q[1] for q in flat)
     r = max(330, min(1900, (w - 250) / max(wide, 1e-6), (h - 130) / max(high, 1e-6)))
-    drawing, seen = globe('g1', center, x0 + w / 2, y0 + h / 2, round(r), f, t, 4, 8.5, window, 15 if r < 700 else 10 if r < 1300 else 5)
+    drawing, seen = globe('g1', center, x0 + w / 2, y0 + h / 2, round(r), f, t, 4, 8.5, window, 15 if r < 700 else 10 if r < 1300 else 5, by_land)
     tags, missed = labels([(x, y, tag(c)) for c, x, y in seen], t, (x0 + 8, y0 + 8, x0 + w - 8, y0 + h - 8), 27, taken)
     return drawing + tags + f'<rect x="{x0}" y="{y0}" width="{w}" height="{h}" rx="26" fill="none" stroke="{t["fold"]}" stroke-width="2"/>', '', missed
 
@@ -428,7 +432,10 @@ def draw_trip(summary, config, t, f):
     left = RX - 10 - len(picks) * (size * .84) - size * .16
     strip = (f'<rect x="{left - 10:.1f}" y="{862 - size / 2 - 9}" width="{len(picks) * size * .84 + size * .16 + 20:.1f}" height="{size + 18}" rx="{size / 2 + 9}" fill="{t["paper"][1]}" opacity=".92"/>'
              + ''.join(flag(c, left + i * size * .84, 862, size, flags, t) for i, c in enumerate(picks))) if picks else ''
-    world, defs, missed = close_up(f, t, names, [(left - 14, 826, RX + 40, 900)] if picks else [])
+    out_a = set(f['left_out']['airports'])
+    by_land = [(f['airports'][g['from']], f['airports'][g['to']]) for g in summary.get('ground_segments') or []
+               if not {g['from'], g['to']} & out_a and f['airports'].get(g['from']) and f['airports'].get(g['to'])]
+    world, defs, missed = close_up(f, t, names, [(left - 14, 826, RX + 40, 900)] if picks else [], by_land)
     title = trip_title(f, config)
     first, last = summary['report']['start_date'], summary['report']['end_date']
     dates = day(first, True) if first == last else f'{day(first, first[:4] != last[:4])} – {day(last, True)}'
@@ -438,6 +445,10 @@ def draw_trip(summary, config, t, f):
             (572, 'FLIGHT TIME', spent(f['minutes']) if f['timed'] else [('–', '')], 230), (826, one(len(f['countries']), 'COUNTRY', 'COUNTRIES'), [(str(len(f['countries'])), '')], 160) if f['countries']
             else (826, one(len(f['airports']), 'AIRPORT'), [(str(len(f['airports'])), '')], 160)]
     numbers = ''.join(text(x, 1170, n, 30, t['label'], 600, spacing=.6) + value_line(x, 1232, v, 60, room, t) for x, n, v, room in half)
+    if f['timed'] < f['flights']:
+        numbers += text(572, 1254, f'{f["timed"]} of {f["flights"]} flights timed', 19, t['note'], 400)
+    if f['mapped'] < f['flights']:
+        numbers += text(262, 1254, f'{f["mapped"]} of {f["flights"]} flights measured', 19, t['note'], 400)
     legs = summary['included_legs']
     ground = {g['after_id']: g for g in summary.get('ground_segments') or []}
     rows = [(leg, ground.get(leg['id'])) for leg in legs]
@@ -530,17 +541,18 @@ def draw_years(summary, config, t, f):
             busy = len(r['pairs'])
             places = {q for p in r['pairs'].values() for q in ((p[1], p[0]), (p[3], p[2]))}
             base = y + step / 2 - 505 * scale / 2
+            dot = pc.dot_size([(pc.map_x(a), pc.map_y(b)) for a, b in places], 9 if busy < 40 else 7, 4.5)
             out.append(f'<path d="M{LX} {y:.1f}H{RX}" stroke="{t["fold"]}" stroke-width="1.6"/><g transform="translate({LX - pc.MX0 * scale:.1f} {base - 352 * scale + 6:.1f}) scale({scale:.3f})">'
                        f'<g clip-path="url(#land)" opacity=".85" fill="none" stroke="url(#map)" stroke-width="2.6">{pc.HATCH}</g>'
                        f'<path class="routes" d="{"".join(pc.route_path(p) for p in r["pairs"].values())}" fill="none" stroke="{t["route"]}" stroke-width="{4 if busy < 40 else 2.8}" opacity=".85"/>'
-                       f'<g fill="{t["dot"]}" stroke="{t["dot_edge"]}" stroke-width="2.4">' + ''.join(f'<circle cx="{pc.map_x(a):.1f}" cy="{pc.map_y(b):.1f}" r="{9 if busy < 40 else 7}"/>' for a, b in sorted(places)) + '</g></g>')
+                       f'<g fill="{t["dot"]}" stroke="{t["dot_edge"]}" stroke-width="2.4">' + ''.join(f'<circle cx="{pc.map_x(a):.1f}" cy="{pc.map_y(b):.1f}" r="{dot:.1f}"/>' for a, b in sorted(places)) + '</g></g>')
             room, mid = RX - left, y + step / 2
             tag = ' so far' if r['so_far'] else ' (part)' if r['part'] else ''
             out.append(text(left, mid - 92, label(r), 46, t['label'], 700, spacing=.5) + (text(left + text_width(label(r), 46, 700) + 10, mid - 92, tag, 25, t['note'], 400) if tag else '')
                        + value_line(left, mid - 18, [(f'{r["flights"]:,}', ' ' + one(r['flights'], 'flight', 'flights'))], 74, room, t)
                        + f'<rect x="{left:.1f}" y="{mid + 4:.1f}" width="{room:.1f}" height="11" rx="5.5" fill="{t["wave"]}" opacity=".55"/>'
                        + (f'<rect class="bar" x="{left:.1f}" y="{mid + 4:.1f}" width="{max(11, room * r["flights"] / most):.1f}" height="11" rx="5.5" fill="{t["label"]}"/>' if r['flights'] else '')
-                       + text(left, mid + 56, ''.join(distance(r['km'], units)), 31, t['ink'], 600) + text(left, mid + 94, f'{hours(r)} in the air' if r['minutes'] else 'flight times unknown', 27, t['note'], 400)
+                       + text(left, mid + 56, ''.join(distance(r['km'], units)), 31, t['ink'], 600) + text(left, mid + 94, f'{hours(r)} flight time' if r['minutes'] else 'flight times unknown', 27, t['note'], 400)
                        + text(left, mid + 130, f'{r["countries"]} {one(r["countries"], "country", "countries")}' + (f', {r["new"]} new' if r['new'] else ''), 27, t['note'], 400))
         body, fold = ''.join(out) + pc.code_lines(f, config, t), False
     else:
@@ -552,7 +564,7 @@ def draw_years(summary, config, t, f):
         top, bottom = 1186, 1776
         step = min(74, (bottom - top) / len(shown))
         size = min(34, step * .66)
-        cols = ((LX, 'start', 'YEAR'), (200, 'start', one(2, 'FLIGHT')), (716, 'end', units.upper()), (858, 'end', 'IN THE AIR'), (RX, 'end', 'COUNTRIES'))
+        cols = ((LX, 'start', 'YEAR'), (200, 'start', one(2, 'FLIGHT')), (716, 'end', units.upper()), (858, 'end', 'FLIGHT TIME'), (RX, 'end', 'COUNTRIES'))
         out = [text(x, top - 16, n, 21, t['label'], 600, a, .8) for x, a, n in cols]
         for i, r in enumerate(shown):
             base = top + (i + .5) * step + size * .35
@@ -580,7 +592,7 @@ def draw_years(summary, config, t, f):
 # ---------------------------------------------------------------- run
 
 DRAW = {'countries': draw_countries, 'globe': draw_globe, 'trip': draw_trip, 'years': draw_years}
-NOTE = {'countries': 'Countries where the record shows a stay. Plane changes are not counted.', 'globe': 'Scheduled flights, straight-line distances.',
+NOTE = {'countries': 'Counted: every country with a stay, home included. Not counted: changing planes.', 'globe': 'Scheduled flights, straight-line distances.',
         'trip': 'Scheduled flight times, straight-line distances.', 'years': 'Scheduled flight times, straight-line distances.'}
 
 

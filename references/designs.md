@@ -43,8 +43,8 @@ Same page, palettes, `--config` settings, privacy rules and PNG step as the Flig
 | Card | What it shows | Good to know |
 | --- | --- | --- |
 | `countries` | Visited countries filled in on the world map, then each with its flag, and its cities while there is room | 1 to 100 countries, in up to five columns. Countries where they only changed planes are tinted and named in one line, never counted |
-| `globe` | The Earth turned to where the airports are, with every route; the far side in a small globe when it has airports | Codes for the 26 most used airports at most; one without free space beside it is left out |
-| `trip` | A close-up map fitted to one trip, then every flight in order, with trains and ferries between them | Needs `--trip` when the summary holds several; run it without to see the list. Up to 20 flights are listed. A trip right round the world gets the flat map |
+| `globe` | The Earth turned to where the airports are, with every route; the far side in a small globe when it has airports | Codes for the 26 most used airports at most; one without free space beside it is left out. The script prints which airports are on the far side, so name them in the reply |
+| `trip` | A close-up map fitted to one trip, then every flight in order, with trains and ferries between them | Needs `--trip` when the summary holds several; run it without to see the list. Up to 20 flights are listed. A trip right round the world gets the flat map. Trains and ferries between two airports are dotted |
 | `years` | Up to four years as small maps with flights, distance, hours and countries; from five years a table with bars | Up to 24 years. "New" countries are new within the report, not in their life. A year covered in part says so |
 
 The trip card shows the dates of the flights, because that is the trip. It never says how long someone was in a country.

@@ -167,6 +167,9 @@ def analyze(data):
         for prefix in ('origin','destination'):
             if coordinates(leg,prefix) is None:
                 clean[prefix+'_lat']=clean[prefix+'_lon']=None
+        # Local clock times, for the flight list and the report's table.
+        for side in ('departure','arrival'):
+            clean[side+'_local']=str(leg.get(side+'_local') or leg.get(side+'_scheduled') or '')[:16] or None
         clean['_sort']=leg.get('departure_scheduled') or leg['departure_date']
         clean['estimated_distance_km']=distance(clean)
         selected.append(clean)
@@ -215,7 +218,7 @@ def analyze(data):
         if g and g.get('from')==a['destination'] and g.get('to')==b['origin']:
             closed_ground.append({k:g.get(k) for k in ('id','after_id','before_id','from','to','status','mode','note','via') if k in g}); continue
         if (a['id'],b['id']) in explained: continue  # the ledger already says what happened here
-        gaps.append({'kind':'unresolved_transfer','after_id':a['id'],'before_id':b['id'],'from':a['destination'],'to':b['origin'],'note':'Unexplained airport change; investigate flight, ground transfer or ordering. Not added to totals.'})
+        gaps.append({'kind':'unresolved_transfer','after_id':a['id'],'before_id':b['id'],'from':a['destination'],'to':b['origin'],'note':'The next flight left from another airport, and nothing in the record shows the way there. Not added to totals.'})
     homes,home_inferred=homes_for(data['report'],selected)
     trip_list=build_trips(selected,homes,[(g['after_id'],g['before_id']) for g in closed_ground])
     # Only this traveler's own bookings can stand in for a missing return.

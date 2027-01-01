@@ -18,6 +18,7 @@ import passport_card as pc
 import share_cards as sc
 from analyze import analyze
 from enrich import enrich
+from render_report import render
 from test_passport_card import YEAR, leg, summary
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -146,8 +147,32 @@ class ListTests(unittest.TestCase):
                 flight_list.main()
             rows = list(csv.DictReader(io.StringIO(out.read_text(encoding='utf-8-sig'))))
         self.assertEqual(len(rows), 2)
-        self.assertEqual((rows[0]['From city'], rows[0]['To country'], rows[0]['Scheduled time'], rows[0]['Airline']), ('Oslo', 'Portugal', '4:00', "'=cmd()"))
-        self.assertEqual((rows[1]['Scheduled time'], rows[1]['How sure'], rows[1]['Trip']), ('', 'Confirmed', '1'))
+        self.assertEqual((rows[0]['From city'], rows[0]['To country'], rows[0]['Scheduled duration'], rows[0]['Airline']), ('Oslo', 'Portugal', '4h 00m', "'=cmd()"))
+        self.assertEqual((rows[1]['Scheduled duration'], rows[1]['How sure'], rows[1]['Trip']), ('', 'Confirmed', '1'))
+
+
+class RecordTests(unittest.TestCase):
+    def test_a_long_stop_on_the_way_is_flagged_not_hidden(self):
+        legs = [leg('a', '2025-02-01', 'OSL', 'PER', None, departure_local='2025-02-01T10:00', arrival_local='2025-02-02T06:00'),
+                leg('b', '2025-02-03', 'PER', 'AKL', None, departure_local='2025-02-03T09:00', arrival_local='2025-02-03T23:30'),
+                leg('c', '2025-02-20', 'AKL', 'PER', 620), leg('d', '2025-02-20', 'PER', 'OSL', 800)]
+        s = summary(legs)
+        self.assertEqual([(x['airport'], x['hours']) for x in s['places']['long_stops']], [('PER', 27)])
+        self.assertEqual(next(c for c in s['places']['cities'] if c['city'] == 'Perth')['first_date'], '2025-02-02')  # the day it landed
+        self.assertIn('Counted for a long stop only: Perth, 27 hours', pc.details(pc.facts(s, pc.load_config({})), {}))
+
+    def test_an_obvious_home_is_not_asked_about(self):
+        trips = [leg(f'{i}{k}', f'2025-0{i}-0{k + 1}', *ends) for i, far in enumerate(('LIS', 'KEF', 'EDI'), 1) for k, ends in enumerate((('OSL', far), (far, 'OSL')))]
+        kinds = lambda s: [q['kind'] for q in s['clarifications']]
+        self.assertNotIn('confirm_home', kinds(summary(trips, home=())))
+        self.assertIn('confirm_home', kinds(summary(trips[:2], home=())))
+
+    def test_report_speaks_plainly_about_what_it_left_out(self):
+        s = summary(YEAR + [leg('x', '2025-08-01', 'OSL', 'PRG', status='cancelled'), leg('y', '2025-08-02', 'OSL', 'VIE', status='other_traveler')])
+        page, _ = render(s)
+        self.assertIn('Cancelled: OSL → PRG, 1 Aug 2025', page)
+        self.assertNotIn('VIE', page)
+        self.assertNotIn('status:', page)
 
 
 class PassportCoverTests(unittest.TestCase):

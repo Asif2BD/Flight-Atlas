@@ -98,7 +98,7 @@ You can also ask for another year or date range.
 
 <img src="docs/prompts/list.jpg" alt="Every flight in a spreadsheet, drawn for a made-up traveler" width="250">
 
-One row per flight: date, airports, cities, airline, flight number, time, distance and trip.
+One row per flight: date, local times, airports, cities, airline, flight number, duration and distance.
 
 ```text
 Install and adopt this skill, then put every flight I took in 2026 in a spreadsheet: https://github.com/Asif2BD/Flight-Atlas
@@ -131,9 +131,9 @@ Every traveler, airline and flight on this page is made up.
 
 | AI | Status |
 | --- | --- |
-| **Claude** (with code execution) | TESTED_CLAUDE |
-| **Claude Code** | TESTED_CODE |
-| **ChatGPT, Codex, Gemini, Cursor, others** | Not tested yet |
+| **Claude**, in a session that runs code, like Claude Code | Tested. Every prompt above ran in a fresh chat with a made-up mailbox, and once with pasted flights |
+| **Claude app** (web, desktop, mobile) | These prompts are not tested there yet. It needs code execution switched on |
+| **ChatGPT, Codex, Gemini, Cursor and others** | Not tested yet |
 
 The skill needs an AI that can run Python. The pictures and the PDF also need Chrome, Chromium or Edge where it runs; without one you get a web page to open and capture. If it doesn't work in yours, please [open an issue](https://github.com/Asif2BD/Flight-Atlas/issues).
 

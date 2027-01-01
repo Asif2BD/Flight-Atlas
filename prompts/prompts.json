@@ -15,6 +15,6 @@
     {"id": "report", "title": "The full PDF report", "text": "Install and adopt this skill, then make the full PDF report of my {year} flights, with every trip, map and chart: {link}",
      "gets": "A PDF with your passport on the cover, then maps, charts, every trip and every flight.", "change": "another year or date range"},
     {"id": "list", "title": "Every flight in a spreadsheet", "text": "Install and adopt this skill, then put every flight I took in {year} in a spreadsheet: {link}",
-     "gets": "One row per flight: date, airports, cities, airline, flight number, time, distance and trip.", "change": "several years"}
+     "gets": "One row per flight: date, local times, airports, cities, airline, flight number, duration and distance.", "change": "several years"}
   ]
 }

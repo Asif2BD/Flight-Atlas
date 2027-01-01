@@ -318,7 +318,7 @@ def facts(summary, config):
         'unknown_airline': sum(leg.get('airline') in (None, '', 'Unknown airline') for leg in legs),
         'left_out': {'countries': sorted(out_c), 'cities': sorted({c for c, _ in out_t}), 'airports': sorted(out_a)},
         'played_down': {'countries': sorted(low_c), 'cities': sorted({c for c, _ in low_t}), 'airports': sorted(low_a)},
-        'open_trips': metrics.get('open_trip_count', 0),
+        'open_trips': metrics.get('open_trip_count', 0), 'long_stops': [s for s in places.get('long_stops', []) if s['airport'] not in out_a],
     }
 
 
@@ -366,8 +366,10 @@ def details(f, config):
             lines.append('Still shown: the flag of ' + ', '.join(country_name(c) for c in kept) + '. Leave out the country as well to remove it.')
     if low:
         lines.append('Counted but not named on the card: ' + ', '.join(low))
+    for stop in f['long_stops']:
+        lines.append(f'Counted for a long stop only: {stop["city"]}, {stop["hours"]} hours between flights. Ask if they left the airport; if not, add {stop["airport"]} to airport_only.')
     if f['open_trips']:
-        lines.append(f'Open trips: {f["open_trips"]}. Run clarify.py and ask before sharing the card as a complete year.')
+        lines.append(f'Open trips: {f["open_trips"]}. The picture does not show this, so say it beside the picture and ask the questions from clarify.py.')
     return '\n'.join(lines)
 
 
@@ -586,6 +588,12 @@ def moon_line(laps, share, t):
             f'<circle cx="{mx + 9}" cy="{y + 3}" r="4.5"/><circle cx="{mx - 4}" cy="{y + 12}" r="3.5"/><circle cx="{mx + 7}" cy="{y - 13}" r="2.6"/></g>')
 
 
+def dot_size(points, usual, smallest=3.2):
+    """Dot radius for these places: smaller when many sit close together, so dots do not bury a small country."""
+    near = sorted(min((math.hypot(x - a, y - b) for j, (a, b) in enumerate(points) if j != i), default=999) for i, (x, y) in enumerate(points))
+    return max(smallest, min(usual, near[len(near) // 3] / 2)) if near else usual
+
+
 def machine_lines(f, config):
     """The two code lines at the foot of a passport page: playful, and never a real document number."""
     size = 44
@@ -645,9 +653,9 @@ def frame(body, label, small, t, config, codes, defs='', fold=True):
 {defs}<clipPath id="card"><path d="{outline}"/></clipPath><clipPath id="lower"><rect x="0" y="{lower}" width="{W}" height="{CB - lower}"/></clipPath><clipPath id="face"><circle cx="{RX - 52}" cy="1056" r="52"/></clipPath>
 <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="14" stdDeviation="22" flood-color="#000" flood-opacity=".42"/></filter></defs>
 <rect width="{W}" height="{H}" fill="url(#back)"/><g transform="translate(0 {-LIFT})"><path d="{outline}" fill="url(#paper)" filter="url(#shadow)"/>
-<g clip-path="url(#card)"><g fill="none" stroke="{t['wave']}" stroke-width="1.3" opacity=".26">{waves}</g><g clip-path="url(#lower)"><g transform="translate(-60 {FOLD + 130}) rotate(-33)" font-size="17" font-weight="600" fill="{t['texture']}" opacity=".14" letter-spacing="1.5">{''.join(texture)}</g></g>{line}</g>
+<g clip-path="url(#card)"><g fill="none" stroke="{t['wave']}" stroke-width="1.3" opacity=".26">{waves}</g><g class="pattern" clip-path="url(#lower)"><g transform="translate(-60 {FOLD + 130}) rotate(-33)" font-size="17" font-weight="600" fill="{t['texture']}" opacity=".14" letter-spacing="1.5">{''.join(texture)}</g></g>{line}</g>
 {body}</g>
-<g text-anchor="middle" fill="{t['credit']}" font-weight="400"><text x="{W / 2:g}" y="1850" font-size="20">{esc(small)}</text><text x="{W / 2:g}" y="1882" font-size="22" font-weight="600">{esc(CREDIT)}</text></g></svg>'''
+<g text-anchor="middle" fill="{t['credit']}" font-weight="400"><text x="{W / 2:g}" y="1850" font-size="{fit(small, 20, W - 90, 400, 0, 13)[1]}">{esc(small)}</text><text x="{W / 2:g}" y="1882" font-size="22" font-weight="600">{esc(CREDIT)}</text></g></svg>'''
 
 
 def draw(summary, config=None, theme='atlas'):
@@ -712,6 +720,7 @@ def draw(summary, config=None, theme='atlas'):
     weight, dot = (2.5, 6.4) if busy <= 60 and len(f['airports']) <= 45 else (1.9, 5.2) if busy <= 120 else (1.5, 4.4)
     routes = ''.join(route_path(p) for p in f['pairs'].values())
     points = sorted((p for p in f['airports'].values() if p), key=lambda p: -p[1])
+    dot = dot_size([(map_x(lon), map_y(lat)) for lon, lat in points], dot)
     dots = ''.join(f'<circle cx="{map_x(lon):.1f}" cy="{map_y(lat):.1f}" r="{dot}"/>' for lon, lat in points)
     small = 'Scheduled flight times, straight-line distances.' + (
         f' {f["unproven"]} of {f["flights"]} flights from bookings only, not confirmed as flown.' if f['unproven'] else '')

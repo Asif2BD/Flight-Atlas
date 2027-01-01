@@ -81,10 +81,10 @@ def _describe(number, trip, homes):
         for code in (l['origin'], l['destination']):
             if code not in homes and code not in away:
                 away.append(code)
-    chain = [legs[0]['origin']]
+    chain, unexplained = [legs[0]['origin']], {b['id'] for _, b in trip['breaks']}
     for l in legs:
         if l['origin'] != chain[-1]:
-            chain += ['…', l['origin']]
+            chain += ['…' if l['id'] in unexplained else '(overland)', l['origin']]
         chain.append(l['destination'])
     known = [l['scheduled_minutes'] for l in legs if l.get('scheduled_minutes') is not None]
     flags = (['outbound_missing'] if trip['outbound_missing'] else []) + (['return_missing'] if trip['return_missing'] else []) + (['gap'] if trip['breaks'] else [])
@@ -132,7 +132,9 @@ def clarifications(trips, legs, homes, home_inferred, exclusions=(), manual_gaps
     # The traveler's own flights just outside the report dates show that a trip began before it or runs past it.
     outside = [x for x in exclusions if str(x.get('reason', '')) == 'outside departure-date window']
     questions = []
-    if home_inferred and homes and trips:
+    # No need to ask when the trips already answer it: most of several trips start and end at the one airport.
+    round_trips = sum(t['route'][0] in homes and t['route'][-1] in homes for t in trips)
+    if home_inferred and homes and trips and not (len(trips) >= 3 and round_trips / len(trips) >= .7):
         questions.append({'kind': 'confirm_home', 'airports': home_list})
     for index, trip in enumerate(trips):
         first, last = byid[trip['leg_ids'][0]], byid[trip['leg_ids'][-1]]

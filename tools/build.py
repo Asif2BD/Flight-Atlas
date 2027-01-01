@@ -58,8 +58,8 @@ Someone sent you this page with a request, such as "make my flight passport". Do
    - `git clone --depth 1 {REPO}.git flight-atlas`
    - or download and unzip {RAW}/dist/{NAME}.zip
 2. **Open `SKILL.md`** in that folder and follow it, starting at "One prompt, one result". It says which script makes each result.
-3. **Say in one line whether it is installed.** It is installed only if this app let you add a skill and you saw it there. Otherwise say: "I'm using Flight Atlas in this chat. To keep it, add the free ZIP to your skills: {RAW}/dist/{NAME}.zip"
-4. **Can't download files or run Python here?** Say so, and name what would work: an app where you can run code, such as Claude with code execution on, or Claude Code. Offer to sort their flights into a plain list now, by the rules in {RAW}/SKILL.md. Never draw the picture with an image generator and never make up a flight, a route or a number.
+3. **Say in one line whether it is installed.** It is installed only if this app let you add a skill and you saw it there. Otherwise end your first message with: "I'm using Flight Atlas in this chat; it isn't installed. To keep it, add this free ZIP to an app that takes skills, such as Claude: {RAW}/dist/{NAME}.zip"
+4. **Check that it runs** before you ask for anything: `python3 flight-atlas/scripts/airports.py LIS` prints Lisbon's airport. Can't download files or run Python here? Say so, and name what would work: an app where you can run code, such as Claude with code execution on, or Claude Code. Offer to sort their flights into a plain list now, by the rules in {RAW}/SKILL.md. Never draw the picture with an image generator and never make up a flight, a route or a number.
 
 Reading someone's email needs their own connected mailbox. Without one, ask them to connect it or to paste their flights, in one message. Never ask for a password.
 
@@ -137,16 +137,16 @@ def samples():
         import csv
         run('flight_list.py', tmp / 'year.json', '--out', tmp / 'flights.csv')
         rows = list(csv.reader((tmp / 'flights.csv').open(encoding='utf-8-sig')))
-        pick = [rows[0].index(n) for n in ('Date', 'From', 'From city', 'To', 'To city', 'Airline', 'Flight', 'Scheduled time', 'Distance (km)', 'Trip')]
+        pick = [rows[0].index(n) for n in ('Date', 'Departs', 'Arrives', 'From', 'From city', 'To', 'To city', 'Airline', 'Flight', 'Scheduled duration', 'Distance (km)')]
         from html import escape
         cell = lambda tag, row: '<tr>' + ''.join(f'<{tag}>{escape(row[i])}</{tag}>' for i in pick) + '</tr>'
         page = tmp / 'list.html'
-        page.write_text('<meta charset="utf-8"><style>body{margin:0;background:#fff;font:15px Arial,sans-serif}table{border-collapse:collapse;width:1100px}th{background:#2546A8;color:#fff;text-align:left}'
+        page.write_text('<meta charset="utf-8"><style>body{margin:0;background:#fff;font:15px Arial,sans-serif}table{border-collapse:collapse;width:1200px}th{background:#2546A8;color:#fff;text-align:left}'
                         'th,td{padding:9px 10px;border:1px solid #d5d9e0;white-space:nowrap}tr:nth-child(even) td{background:#f4f6fa}</style><table>' + cell('th', rows[0]) + ''.join(cell('td', r) for r in rows[1:21]) + '</table>', encoding='utf-8')
         from export_pdf import find_chrome
         from passport_card import devtools
-        (tmp / 'list.png').write_bytes(devtools(find_chrome(), page, 'Page.captureScreenshot', (1101, 770, 2), format='png'))
-        Image.open(tmp / 'list.png').convert('RGB').resize((1101, 770), Image.LANCZOS).save(out / 'list.jpg', quality=88, optimize=True)
+        (tmp / 'list.png').write_bytes(devtools(find_chrome(), page, 'Page.captureScreenshot', (1201, 770, 2), format='png'))
+        Image.open(tmp / 'list.png').convert('RGB').resize((1201, 770), Image.LANCZOS).save(out / 'list.jpg', quality=88, optimize=True)
 
 
 def main():
