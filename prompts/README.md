@@ -94,4 +94,8 @@ Add your flights under the prompt, any way you like:
 My flights: 3 March Lisbon to Chicago, 09:40 to 12:55. 10 March Chicago to Lisbon.
 ```
 
+## Keep a place private?
+
+Name it: "leave off Lisbon", or "count Lisbon but don't name it". The skill takes it out of whatever it makes, with the airlines that took you there. Totals and dates can still hint at it, so look through the result before you share it.
+
 Every traveler, airline and flight in the pictures is made up. Made by [M Asif Rahman](https://AR.bd).

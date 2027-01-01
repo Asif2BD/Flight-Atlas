@@ -158,7 +158,7 @@ def analyze(data):
                 warnings.append(f'{ident}: duplicate candidate excluded; review schedule versions before finalizing')
             else: seen[key]=ident
         if reason:
-            excluded.append({k:leg.get(k) for k in ('id','departure_date','origin','destination','status')} | {'reason':reason}); continue
+            excluded.append({k:leg.get(k) for k in ('id','departure_date','origin','destination','status','airline','operating_flight')} | {'reason':reason}); continue
         clean={k:leg.get(k) for k in DISPLAY}
         clean['airline']=clean.get('airline') or 'Unknown airline'
         minutes,basis=duration(leg,warnings)

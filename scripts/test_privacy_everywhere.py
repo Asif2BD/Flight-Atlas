@@ -136,15 +136,38 @@ def leaks(job):
     return [f'{" ".join(job)}, {name}: ...{text[max(0, m.start() - 40):m.end() + 20]}' for name, text in texts for m in [find.search(text)] if m]
 
 
+def airline_record(name, code, hub, touches):
+    """Two trips on the airline. It flies to its hub, or never does and the hub is only on a cancelled booking with another."""
+    out = hub if touches else 'AGP'
+    other = {} if touches else {'airline': 'Example Air', 'operating_flight': 'ZZ9'}
+    return summary([leg('a', '2024-02-01', 'OSL', out, airline=name, operating_flight=f'{code}501'), leg('b', '2024-02-09', out, 'OSL', airline=name.upper(), operating_flight=f'{code} 502'),
+                    leg('c', '2025-03-01', 'OSL', 'CPH', airline=f'{name} Airlines', operating_flight=f'{code}503'), leg('d', '2025-03-05', 'CPH', 'OSL', airline='Partner Air', operating_flight=f'{code}504' if touches else 'ZZ4'),
+                    leg('e', '2025-04-01', 'OSL', hub, status='cancelled', **other)], start='2024-01-01')
+
+
+def airline_leaks(job):
+    """Every output that still names the airline or one of its flight numbers, with its hub hidden."""
+    name, code, hub, setting, kind, touches = job
+    value = table()[hub][{'countries': 'country', 'cities': 'city'}[kind]] if kind != 'airports' else hub
+    find = re.compile(rf'(?i){r"[ ]?".join(name.replace(" ", ""))}|(?<![A-Za-z0-9]){code} ?50\d')
+    with contextlib.redirect_stderr(io.StringIO()):
+        texts = [(n, text_of(d)) for n, d in outputs(airline_record(name, code, hub, touches), {setting: {kind: [value]}})]
+    return [f'{job} {n}: ...{t[max(0, m.start() - 40):m.end() + 20]}' for n, t in texts for m in [find.search(t)] if m]
+
+
+def run(work, jobs):
+    """All the leaks found, on several processors where that works."""
+    try:
+        with concurrent.futures.ProcessPoolExecutor() as pool:
+            found = list(pool.map(work, jobs))
+    except (OSError, ImportError, NotImplementedError, concurrent.futures.BrokenExecutor):  # no worker processes here
+        found = [work(job) for job in jobs]
+    return [x for row in found for x in row]
+
+
 class HideEverythingTests(unittest.TestCase):
     def sweep(self, kind, values):
-        jobs = [(setting, kind, value) for setting in ('leave_out', 'play_down') for value in values]
-        try:
-            with concurrent.futures.ProcessPoolExecutor() as pool:
-                found = list(pool.map(leaks, jobs))
-        except (OSError, ImportError, NotImplementedError, concurrent.futures.BrokenExecutor):  # no worker processes here
-            found = [leaks(job) for job in jobs]
-        self.assertEqual([x for row in found for x in row], [])
+        self.assertEqual(run(leaks, [(setting, kind, value) for setting in ('leave_out', 'play_down') for value in values]), [])
 
     def test_the_record_shows_every_place_when_nothing_is_hidden(self):
         # Otherwise the sweeps below would pass by finding nothing to hide.
@@ -193,15 +216,55 @@ class HideEverythingTests(unittest.TestCase):
         self.assertIn('How did you get from', heard.getvalue())
         self.assertIn('1 more question is about a place they keep private', told.getvalue())
 
-    def test_airlines_named_after_the_place(self):
-        find = lambda *countries: pc.private_airline(set(countries), set())
-        for country, name in (('AT', 'Austrian'), ('TR', 'Turkish Airlines'), ('NO', 'Norwegian'), ('EG', 'EgyptAir'), ('ET', 'Ethiopian Airlines'), ('GL', 'Air Greenland'), ('KE', 'Kenya Airways')):
-            self.assertTrue(find(country).search(name), name)
-        self.assertFalse(find('NO', 'TR').search('Example Air'))
-        self.assertTrue(pc.private_airline(set(), {('Buffalo', 'US')}).search('Buffalo Airways'))
+    def test_real_airlines_in_every_result(self):
+        # Invented names missed what real ones do: a place inside a word, an adjective, or no hint in the name at all.
+        cases = [('FlyNamibia', 'WV', 'WDH'), ('Avianca', 'AV', 'BOG'), ('Aeromexico', 'AM', 'MEX'), ('Tunisair', 'TU', 'TUN'), ('Royal Air Maroc', 'AT', 'CMN'), ('Royal Jordanian', 'RJ', 'AMM'), ('EgyptAir', 'MS', 'CAI')]
+        self.assertEqual(run(airline_leaks, [(*case, setting, kind, True) for case in cases for setting in ('leave_out', 'play_down') for kind in ('countries', 'cities', 'airports')]), [])
+        # Never flown there, so only the name can tell; Avianca's does not.
+        self.assertEqual(run(airline_leaks, [(*case, setting, kind, False) for case in cases if case[0] != 'Avianca' for setting in ('leave_out', 'play_down') for kind in ('countries', 'cities', 'airports')]), [])
+
+    def test_airlines_show_when_nothing_is_hidden(self):
+        s = airline_record('Aeromexico', 'AM', 'MEX', True)
+        everything = ' '.join(text_of(d) for _, d in outputs(s, {}))
+        self.assertIn('Aeromexico', everything)
+        self.assertIn('AM501', everything)
+
+    def test_private_airline_rule(self):
+        hide = pc.private_airline({'included_legs': [{'airline': 'Avianca', 'operating_flight': 'AV 12', 'origin': 'OSL', 'destination': 'BOG'}]}, set(), {('Bogota', 'CO')}, {'BOG'})
+        for name, flight in (('AVIANCA Airlines', None), ('Aviança', None), ('Partner Air', 'AV77')):
+            self.assertTrue(hide(name, flight), name)
+        self.assertFalse(hide('Partner Air', 'PA77'))
+        named = lambda *countries: pc.private_airline({}, set(countries), set(), set())
+        for country, name in (('AT', 'Austrian'), ('TR', 'Turkish Airlines'), ('NO', 'Norwegian'), ('MX', 'Aeroméxico'), ('BD', 'Air Bangla'), ('LK', 'Sri Lankan'), ('GL', 'Air Greenland')):
+            self.assertTrue(named(country)(name), name)
+        self.assertFalse(named('NO', 'TR')('Example Air'))
+        self.assertFalse(named('OM')('Romania Example'))  # short names only at the start of a word
         mix = {a['airline'] for a in redact(record(), pc.load_config({'leave_out': {'countries': ['LU']}}))['airlines']}
         self.assertIn('Private airline', mix)
-        self.assertNotIn('Luxembourg Example Air', mix)
+        self.assertFalse(any('Luxembourg' in a for a in mix))
+
+    def test_typed_places_and_references(self):
+        typed = [{'kind': 'missing_flight', 'from': 'Sintra', 'to': 'OSL', 'note': 'x'}, {'kind': 'missing_flight', 'leg_id': '2024-02-06-LIS-FNC', 'note': 'x'}, {'kind': 'missing_flight', 'from': 'OSL', 'to': 'Helsinki', 'note': 'x'}]
+        safe = redact({**record(), 'gaps': typed}, pc.load_config({'leave_out': {'countries': ['PT']}}))
+        self.assertEqual(safe['gaps'], [{'kind': 'missing_flight', 'from': 'OSL', 'to': 'Helsinki'}])
+
+    def test_everyday_country_names_in_a_title(self):
+        for country, title in (('GB', 'My UK year'), ('NL', 'Home from Holland'), ('US', 'Across America')):
+            self.assertTrue(pc.told_place(title, {country}, set(), set()), title)
+
+    def test_one_flight_id_inside_another(self):
+        s = summary([leg('f1', '2025-02-01', 'OSL', 'LIS'), leg('f12', '2025-03-01', 'OSL', 'CPH')])
+        s['warnings'] = ['f1: check the time', 'f12: check the time']
+        self.assertEqual(redact(s, pc.load_config({'leave_out': {'cities': ['Lisbon']}}))['warnings'], ['f12: check the time'])
+
+    def test_a_subtitle_is_checked_and_capitals_are_not_codes(self):
+        with self.assertRaisesRegex(pc.CardError, 'subtitle names Lisbon'):
+            pc.draw(record(), pc.load_config({'subtitle': ['Passport', 'Lisbon'], 'leave_out': {'countries': ['PT']}}))
+        both = {'leave_out': {'countries': ['US']}}  # AND is Anderson's airport there
+        s = summary([leg('a', '2025-02-01', 'OSL', 'DEN'), leg('b', '2025-02-09', 'DEN', 'OSL')])
+        pc.draw(s, pc.load_config({**both, 'title': 'NORA AND THEO'}))
+        with self.assertRaisesRegex(pc.CardError, 'title names DEN'):
+            pc.draw(s, pc.load_config({**both, 'title': 'OSL TO DEN'}))
 
     def test_clock_times_with_a_space_are_read(self):
         self.assertEqual(flight_list.clock('2025-03-02 07:40', {'departure_date': '2025-03-01'}), '07:40 (+1)')

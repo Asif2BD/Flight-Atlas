@@ -49,7 +49,9 @@ Same page, palettes, `--config` settings, privacy rules and PNG step as the Flig
 
 `leave_out` and `play_down` work the same for the PDF, the web report, its covers, the spreadsheet (`privacy.py`) and the questions from `clarify.py`: pass the same `--config` every time. There, flights to a place left off are not listed at all, cancelled and planned ones included, and the totals still count them. Notes typed into gaps and train rides are left out of a report with private places, since they can name any village.
 
-Hiding a country hides every city and airport in it. Hiding a city hides its airports. Hiding an airport by its code hides its city too, unless the person also flew to another airport of that city. An airline that carries the place in its name, like Air Greenland, is not named either. `test_privacy_everywhere.py` hides each place of a made-up record in turn and searches every result for it.
+Hiding a country hides every city and airport in it. Hiding a city hides its airports. Hiding an airport by its code hides its city too, unless the person also flew to another airport of that city. Every airline that flew to or from a private place, on a counted flight or not, becomes "Private airline" on all its flights and loses its flight numbers, because Avianca points to Bogota without naming it. So does one that carries the place in its name, like Aeromexico. `test_privacy_everywhere.py` hides each place of a made-up record in turn and searches every result for it.
+
+What this does not do: totals, dates, flight times and the trips around a private place can still hint at it, a city left off keeps its country's flag, and a name, portrait or nickname for a place is not checked. Tell the person to look through the result before sharing it.
 
 The trip card shows the dates of the flights, because that is the trip. It never says how long someone was in a country.
 

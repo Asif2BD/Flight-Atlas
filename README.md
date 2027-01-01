@@ -122,7 +122,7 @@ Your first picture comes back quickly, with a short list of anything that needs 
 
 - **Your name or a photo** on the card.
 - **Colors:** Atlas, Midnight, Boarding Pass or Executive.
-- **Privacy:** leave a place off, or count it without naming it. No picture says how long you were in a country.
+- **Privacy:** name a place to leave off, or to count without naming it. The skill takes it out of the picture, PDF or spreadsheet, with the airlines that took you there. Totals and dates can still hint at it, so look through the result before you share it. No picture says how long you were in a country.
 - **Miles** instead of kilometres.
 
 Every traveler, airline and flight on this page is made up.
@@ -261,6 +261,7 @@ A connected inbox cannot guarantee a complete travel history. Missing mail, inac
 - Keep the detailed evidence ledger private and separate from shareable reports.
 - Exclude raw emails, booking references, ticket numbers, barcodes, passport details, loyalty identifiers and private mailbox links from public covers.
 - Inspect free-text titles and notes before sharing; escaping HTML is not a secret detector.
+- Places the person wants private are taken out of every result, with their airports and the airlines that flew there. That covers what they named, not what someone could work out from dates, totals or the rest of the trip. Look through each result before sharing it.
 - Publish or share travel history only when the person authorizes it.
 - The repository contains generic code, public-domain map geometry and synthetic samples only.
 

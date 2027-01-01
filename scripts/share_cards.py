@@ -470,7 +470,7 @@ def draw_trip(summary, config, t, f):
         mid = y + step / 2
         show = lambda c: '···' if c in names else c
         a, b = show(leg['origin']), show(leg['destination'])
-        air = '' if leg.get('airline') in (None, 'Unknown airline') or f['private_airline'].search(leg['airline']) else leg['airline']
+        air = '' if leg.get('airline') in (None, 'Unknown airline') or f['private_airline'](leg['airline'], leg.get('operating_flight')) else leg['airline']
         base = mid + code * (.2 if roomy else .35)
         out.append(f'<path d="M{LX} {y:.1f}H{RX}" stroke="{t["fold"]}" stroke-width="1.4"/>' + text(LX, base, day(leg['departure_date']), min(27, step * .55), t['note'], 600)
                    + text(222, base, a, code, t['ink'], 700) + text(560, base, b, code, t['ink'], 700, 'end')
@@ -612,9 +612,11 @@ def draw(card, summary, config=None, theme='atlas', trip=None):
         whole = summary
         summary = trip_summary(summary, find_trip(summary, trip))
         # A private place that is elsewhere in the year is fine; one that is nowhere in it is still a typo.
-        pc.facts(whole, config)
+        hide = pc.facts(whole, config)['private_airline']  # an airline can be private because of another trip
         config = {**config, **{k: here_only(config[k], whole, summary) for k in ('leave_out', 'play_down')}}
     t, f = PALETTES[theme], pc.facts(summary, config)
+    if card == 'trip':
+        f['private_airline'] = hide
     body, title, fold, defs, lines = DRAW[card](summary, config, t, f)
     small = NOTE[card] + (f' {f["unproven"]} of {f["flights"]} flights from bookings only, not confirmed as flown.' if f['unproven'] else '')
     return pc.frame(body, f'{title.title()}: {f["flights"]} flights', small, t, config, f['codes'], defs, fold), f, lines

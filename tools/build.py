@@ -42,6 +42,8 @@ def gallery(folder):
 def prompts_page():
     return (f'# Ready-made prompts for Flight Atlas\n\nPick a result, copy its line, and send it to your AI. Each one makes one thing.\n\n'
             f'{gallery("../docs/prompts/")}\n\n## No email connected?\n\nAdd your flights under the prompt, any way you like:\n\n```text\nMy flights: 3 March Lisbon to Chicago, 09:40 to 12:55. 10 March Chicago to Lisbon.\n```\n\n'
+            '## Keep a place private?\n\nName it: "leave off Lisbon", or "count Lisbon but don\'t name it". The skill takes it out of whatever it makes, with the airlines that took you there. '
+            'Totals and dates can still hint at it, so look through the result before you share it.\n\n'
             'Every traveler, airline and flight in the pictures is made up. Made by [M Asif Rahman](https://AR.bd).\n')
 
 

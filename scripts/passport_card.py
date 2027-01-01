@@ -282,18 +282,62 @@ def match_places(group, summary, setting, homes=()):
     return countries, cities, airports
 
 
-NATIONAL = {'AE': 'Emirat', 'AR': 'Argentin', 'AZ': 'Azerbaij|Azal', 'BE': 'Belg|Brussels', 'BR': 'Brasil|Brazil', 'CH': 'Swiss', 'CN': 'Chinese', 'CY': 'Cypr', 'CZ': 'Czech', 'DE': 'German', 'DK': 'Danish', 'ES': 'Spanish|Iberia',
-            'FI': 'Finn', 'FR': 'French', 'GB': 'British|English|Scottish', 'GR': 'Greek|Hellenic', 'IE': 'Irish', 'IL': 'Israel', 'IT': 'Ital', 'KR': 'Korea', 'LA': 'Lao', 'LK': 'SriLank', 'LU': 'Luxair', 'NL': 'Dutch', 'NO': 'Norweg',
-            'PE': 'Peruv', 'PH': 'Philippin|Filipin', 'PL': 'Polish', 'PT': 'Portug', 'RU': 'Russia|Rossiya', 'SA': 'Saudi', 'SE': 'Swed', 'TH': 'Thai', 'TR': 'Turk|Türk', 'US': 'American', 'VN': 'Vietnam'}
+NATIONAL = {'AE': 'emirat', 'AR': 'argentin', 'AZ': 'azerbaij|azal', 'BD': 'bangla', 'BE': 'belg|brussels', 'BR': 'brasil', 'CH': 'swiss', 'CN': 'chinese', 'CY': 'cypr', 'CZ': 'czech', 'DE': 'german', 'DK': 'danish',
+            'ES': 'spanish|iberia', 'FI': 'finn', 'FR': 'french', 'GB': 'british|english|scottish', 'GR': 'greek|hellenic', 'IE': 'irish', 'IT': 'ital', 'KR': 'korea', 'LA': 'lao', 'LK': 'srilank', 'LU': 'luxair', 'MA': 'maroc',
+            'NL': 'dutch', 'NO': 'norweg', 'NZ': 'zealand', 'PE': 'peruv', 'PH': 'philippin|filipin', 'PL': 'polish', 'PT': 'portug', 'RU': 'russia|rossiya', 'SA': 'saudi', 'SE': 'swed', 'TH': 'thai', 'TN': 'tunis', 'TR': 'turk',
+            'US': 'american', 'VN': 'vietnam'}
 
 
-def private_airline(countries, cities):
-    """A pattern for airlines that carry the place in their name: Air Greenland, Buffalo Airways, Austrian."""
-    stems = {re.escape(c) for c, _ in cities if len(c) > 2}
-    for c in countries:
-        name = country_name(c)
-        stems |= {re.escape(name), *([re.escape(name[:-1])] if len(name) > 5 else []), *filter(None, [NATIONAL.get(c)])}
-    return re.compile(rf'(?<![^\W_])(?:{"|".join(sorted(stems, key=len, reverse=True))})', re.I) if stems else re.compile(r'(?!)')
+def plain_name(value):
+    """Lower case without accents: Aeroméxico and AEROMEXICO are the same airline."""
+    return ''.join(c for c in unicodedata.normalize('NFKD', str(value)) if not unicodedata.combining(c)).casefold()
+
+
+def airline_id(name):
+    """One key for the ways an airline is written: FlyNamibia, fly namibia, FLYNAMIBIA Airways."""
+    words = re.findall(r'[^\W_]+', plain_name(name))
+    return ''.join(w for w in words if w not in ('airlines', 'airline', 'airways', 'air', 'lines')) or ''.join(words)
+
+
+def airline_code(flight):
+    """AV from AV 123. ZZ is no airline's code: the made-up examples use it for all of theirs."""
+    found = re.match(r'\s*([A-Z][A-Z0-9]|[0-9][A-Z])\s*\d', str(flight or '').upper())
+    return found.group(1) if found and found.group(1) != 'ZZ' else None
+
+
+def private_airline(summary, countries, cities, airports):
+    """A test for airlines that would give a private place away.
+
+    An airline can do that without naming it (Avianca and Bogota), so the rule goes by the flights: whoever flew to
+    or from the place, on a counted flight or not, is private on every flight, under any spelling and by its code too.
+    An airline that never did is private when its name holds the place, as in FlyNamibia or Aeromexico.
+    """
+    ids, codes = set(), set()
+    for leg in (summary.get('included_legs') or []) + (summary.get('exclusions') or []):
+        if leg.get('origin') in airports or leg.get('destination') in airports:
+            ids.add(airline_id(leg.get('airline') or ''))
+            codes.add(airline_code(leg.get('operating_flight')))
+    ids -= {'', airline_id('Unknown airline')}
+    codes -= {None}
+    from airports import table
+    stems = {plain_name(c) for c, _ in cities} | {plain_name(r['city']) for r in table().values() if r['country'] in countries and len(r['city']) > 3}
+    for c in countries | {country for _, country in cities if country}:  # Aeromexico points to Mexico City too
+        name = plain_name(country_name(c))
+        stems |= {name, *([name[:-1]] if len(name) > 5 else []), *filter(None, NATIONAL.get(c, '').split('|'))}
+    stems = {w for w in stems if len(w) > 2}
+    # Long names count anywhere inside (FlyNamibia); short ones only where a word starts, or "Oman" would hide "Romania".
+    anywhere = '|'.join(re.escape(w) for w in stems if len(w) > 4)
+    starting = '|'.join(re.escape(w) for w in stems if len(w) <= 4)
+    parts = [anywhere, rf'(?<![^\W_])(?:{starting})' if starting else '']
+    named = re.compile('|'.join(filter(None, parts))) if stems else re.compile(r'(?!)')
+
+    def private(name, flight=None):
+        text = plain_name(name or '')
+        return airline_id(text) in ids or airline_code(flight) in codes or bool(named.search(text) or named.search(text.replace(' ', '')))
+    return private
+
+
+ALSO = {'AE': ('UAE', 'Emirates'), 'CZ': ('Czechia', 'Czech Republic'), 'GB': ('UK', 'Britain', 'England', 'Scotland', 'Wales', 'Northern Ireland'), 'KR': ('Korea',), 'NL': ('Holland',), 'TR': ('Turkey', 'Türkiye'), 'US': ('USA', 'U.S.', 'America')}
 
 
 def private_words(countries, cities, airports):
@@ -303,10 +347,22 @@ def private_words(countries, cities, airports):
     """
     from airports import table
     inside = [r for r in table().values() if r['country'] in countries]
-    names = {c for c, _ in cities} | {country_name(c) for c in countries}
+    names = {c for c, _ in cities} | {country_name(c) for c in countries} | {n for c in countries for n in ALSO.get(c, ())}
     bounded = lambda words: '|'.join(re.escape(w) for w in sorted(words, key=len, reverse=True))
     parts = [f'(?i:{bounded(names)})' if names else '', bounded(airports | {r['iata'] for r in inside} | {name for r in inside if len(r['city']) > 2 for name in (r['city'], r['city'].upper())})]
     return re.compile(rf'(?<![^\W_])(?:{"|".join(filter(None, parts))})(?![^\W_])') if any(parts) else re.compile(r'(?!)')
+
+
+def told_place(text, countries, cities, airports):
+    """The private place that a typed title, subtitle or note names, or None."""
+    for line in text if isinstance(text, (list, tuple)) else [text]:
+        line = str(line or '')
+        for found in private_words(countries, cities, airports).finditer(line):
+            word = found.group()
+            # In a line of capitals, AND or AIR is a word, unless that airport is in this report.
+            if not (line.upper() == line and len(word) == 3 and word not in airports and lookup(word) and word.casefold() not in {c.casefold() for c, _ in cities}):
+                return word
+    return None
 
 
 # ---------------------------------------------------------------- numbers
@@ -343,9 +399,10 @@ def facts(summary, config):
     homes = [str(h).strip().upper() for h in (config['homes'] if config.get('homes') is not None else summary.get('home_airports') or [])]
     out_c, out_t, out_a = match_places(config['leave_out'], summary, 'leave_out', homes)
     low_c, low_t, low_a = match_places(config['play_down'], summary, 'play_down', homes)
-    told = private_words(out_c | low_c, out_t | low_t, out_a | low_a).search(str(config.get('title') or ''))
-    if told:
-        raise CardError(f'the title names {told.group()}, which should stay private: change the title')
+    for key in ('title', 'subtitle'):
+        told = told_place(config.get(key), out_c | low_c, out_t | low_t, out_a | low_a)
+        if told:
+            raise CardError(f'the {key} names {told}, which should stay private: change the {key}')
     airports, seen = {}, []
     for leg in legs:
         p = coordinates(leg)
@@ -372,7 +429,7 @@ def facts(summary, config):
     quiet = out_a | low_a
     unproven = sum(leg.get('status') == 'itinerary_only' for leg in legs)
     asof, end = str(report['as_of'])[:10], str(report['end_date'])[:10]
-    return {
+    found = {
         'start': str(report['start_date'])[:10], 'end': min(end, asof) if asof >= str(report['start_date'])[:10] else end, 'full_end': end,
         'as_of': asof, 'flights': len(legs), 'minutes': metrics.get('scheduled_minutes') or 0, 'timed': metrics.get('known_duration_count', 0),
         'km': metrics.get('estimated_distance_km') or 0, 'mapped': metrics.get('mapped_flight_count', 0), 'unproven': unproven,
@@ -381,9 +438,13 @@ def facts(summary, config):
         'unknown_airline': sum(leg.get('airline') in (None, '', 'Unknown airline') for leg in legs),
         'left_out': {'countries': sorted(out_c), 'cities': sorted({c for c, _ in out_t}), 'airports': sorted(out_a)},
         'played_down': {'countries': sorted(low_c), 'cities': sorted({c for c, _ in low_t}), 'airports': sorted(low_a)},
-        'private_airline': private_airline(out_c | low_c, out_t | low_t),
+        'private_airline': private_airline(summary, out_c | low_c, out_t | low_t, quiet),
         'open_trips': metrics.get('open_trip_count', 0), 'long_stops': [s for s in places.get('long_stops', []) if s['airport'] not in out_a],
     }
+    hide = found['private_airline']
+    named = {airline_key(leg['airline']) for leg in legs if leg.get('airline') and hide(leg['airline'], leg.get('operating_flight'))}
+    found['shown_airlines'] = [a for a in found['airlines'] if airline_key(a) not in named] + ([f'{len(named)} private'] if named else [])
+    return found
 
 
 def flight_time(minutes):
@@ -418,7 +479,7 @@ def details(f, config):
         lines.append(f'Changed planes only ({len(f["transit"])}): ' + ', '.join(c['name'] for c in f['transit']))
     lines += [f'Cities ({len(f["cities"])}): ' + ', '.join(c['city'] for c in f['cities']),
               f'Airports ({len(f["airports"])}): ' + ', '.join(sorted(f['airports'])),
-              f'Airlines ({len(f["airlines"])}): ' + ', '.join(f['airlines'])
+              f'Airlines ({len(f["airlines"])}): ' + ', '.join(f['shown_airlines'])
               + (f' (airline unknown on {f["unknown_airline"]} flights)' if f['unknown_airline'] else '')]
     named = lambda group: [country_name(c) for c in group['countries']] + group['cities'] + group['airports']
     out, low = named(f['left_out']), named(f['played_down'])

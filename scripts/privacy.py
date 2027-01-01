@@ -10,19 +10,25 @@ protect every result:
   and the report says how many flights that is without saying where.
 - **play_down**: the flights stay, with the place shown as "Private" and no flight number.
 
-An airline that carries the place in its name (Air Greenland) becomes "Private airline" in both.
+An airline that flew to or from the place, or carries it in its name, becomes "Private airline" on every flight, in both.
 
 A setting that matches nothing stops the run, and so does a title or coverage note that names the place.
 Stdlib only.
 """
 import copy
+import functools
 import re
 
-from airports import lookup
-from passport_card import CardError, match_places, private_airline, private_words
+from airports import lookup, table
+from passport_card import CardError, match_places, private_airline, private_words, told_place
 
 OPEN = ('origin', 'destination')
 STANDARD_NOTES = ('The next flight left from another airport', 'Recorded flight has no reconciled')  # analyze.py's own words name no place
+
+
+@functools.lru_cache(maxsize=1)
+def known_towns():
+    return {r['city'].casefold() for r in table().values()}
 
 
 def private_places(summary, config):
@@ -73,16 +79,17 @@ def redact(summary, config):
     alias = {code: 'Private' + (f' {i}' if i > 1 else '') for i, code in enumerate(shown, 1)}
     names = private_words(out_c | low_c, out_t | low_t, out_a | low_a)
     for key in ('title', 'coverage_note'):
-        told = names.search(str(s['report'].get(key) or ''))
+        told = told_place(s['report'].get(key), out_c | low_c, out_t | low_t, out_a | low_a)
         if told:
-            raise CardError(f'the report {key.replace("_", " ")} names {told.group()}, which should stay private: change it in the ledger and run analyze.py again')
+            raise CardError(f'the report {key.replace("_", " ")} names {told}, which should stay private: change it in the ledger and run analyze.py again')
 
     touches = lambda l, group: l.get('origin') in group or l.get('destination') in group
     hidden = {l['id'] for l in legs if touches(l, out_a)}
     renamed = {l['id'] for l in legs if touches(l, low_a)}
     masked = lambda code: alias.get(code, code)
     new_id = {i: f'private-{n}' for n, i in enumerate((l['id'] for l in legs if l['id'] in renamed or names.search(l['id'])), 1)}
-    airline = private_airline(out_c | low_c, out_t | low_t)
+    airline = private_airline(summary, out_c | low_c, out_t | low_t, out_a | low_a)
+    uncounted = {x.get('id') for x in s.get('exclusions', []) if touches(x, out_a | low_a)} - {None}
     known = lambda leg_id: new_id.get(leg_id, leg_id)
 
     def clean(leg):
@@ -94,16 +101,17 @@ def redact(summary, config):
         if leg['id'] in renamed:
             leg['operating_flight'] = None
         leg['id'] = known(leg['id'])
-        if airline.search(str(leg.get('airline') or '')):
-            leg.update(airline='Private airline', operating_flight=None)
+        if airline(leg.get('airline'), leg.get('operating_flight')):
+            leg.update(airline=leg['airline'] if leg.get('airline') == 'Unknown airline' else 'Private airline', operating_flight=None)
         return leg
     s['included_legs'] = legs = [clean(l) for l in legs if l['id'] not in hidden]
     s['longest_legs'] = sorted((l for l in legs if l['scheduled_minutes'] is not None), key=lambda l: -l['scheduled_minutes'])[:5]
     s['shortest_leg'] = min((l for l in legs if l['scheduled_minutes'] is not None), key=lambda l: l['scheduled_minutes'], default=None)
     s['routes'] = [{**r, 'origin': masked(r['origin']), 'destination': masked(r['destination'])} for r in s.get('routes', []) if not touches(r, out_a)]
+    secret = {l['airline'] for l in summary['included_legs'] if airline(l.get('airline'), l.get('operating_flight'))}
     mix = {}
     for row in s.get('airlines') or []:
-        name = 'Private airline' if airline.search(str(row['airline'])) else row['airline']
+        name = 'Private airline' if row['airline'] in secret and row['airline'] != 'Unknown airline' else row['airline']
         old = mix.setdefault(name, {**row, 'airline': name, 'flights': 0, 'minutes': 0})
         old['flights'], old['minutes'] = old['flights'] + row['flights'], old['minutes'] + row['minutes']
     s['airlines'] = sorted(mix.values(), key=lambda row: -row['flights'])
@@ -162,7 +170,10 @@ def redact(summary, config):
         out = []
         for g in items:
             ends = [g.get('from'), g.get('to')]
-            if any(e in out_a or (e and gone.search(str(e))) for e in ends) or {g.get(k) for k in ('leg_id', 'after_id', 'before_id')} & hidden:
+            if any(e in out_a or (e and gone.search(str(e))) for e in ends) or {g.get(k) for k in ('leg_id', 'after_id', 'before_id')} & (hidden | uncounted):
+                continue
+            # A town typed by hand that no table knows (Sintra) could be anywhere, so that row is not listed either.
+            if any(e and not lookup(e) and str(e).casefold() not in known_towns() for e in ends):
                 continue
             g = {**g, **{k: alias.get(g[k]) or ('Private' if names.search(str(g[k])) else g[k]) for k in ('from', 'to') if g.get(k)},
                  **{k: known(g[k]) for k in ('leg_id', 'after_id', 'before_id') if g.get(k)}}
@@ -174,9 +185,9 @@ def redact(summary, config):
         return out
     s['gaps'], s['ground_segments'] = checks(s.get('gaps', [])), checks(s.get('ground_segments', []))
     # An airport that the reference table does not know could be anywhere, so such a row is not listed either.
-    s['exclusions'] = [{**{k: v for k, v in x.items() if k != 'id'}, 'reason': re.sub(r' of .*', '', str(x.get('reason') or ''))} for x in s.get('exclusions', [])
+    s['exclusions'] = [{**{k: v for k, v in x.items() if k not in ('id', 'airline', 'operating_flight')}, 'reason': re.sub(r' of .*', '', str(x.get('reason') or ''))} for x in s.get('exclusions', [])
                        if not touches(x, out_a | low_a) and all(lookup(x[k]) for k in OPEN if x.get(k))]
-    s['warnings'] = [w for w in s.get('warnings', []) if not names.search(w) and not w.startswith('visit ') and not any(i in w for i in hidden | renamed)]
+    s['warnings'] = [w for w in s.get('warnings', []) if not names.search(w) and not w.startswith('visit ') and not any(re.search(rf'(?<![\w-]){re.escape(i)}(?![\w-])', w) for i in hidden | renamed | uncounted)]
     s['clarifications'] = []  # for the conversation only, never for a shared file; clarify.py takes the same settings
     if hidden:
         n = len(hidden)
